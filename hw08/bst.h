@@ -55,4 +55,15 @@ size_t bst_size(const bst_t *t);
  */
 size_t bst_height(const bst_t *t);
 
+/* Takes:   t: a tree from bst_create, or NULL
+ *          key: the number to remove
+ * Returns: 0 if one copy of key was removed and exactly one node freed
+ *          -1 if t is NULL or key is not in the tree; tree is unchanged
+ * Assumes: t has not been destroyed
+ *          with duplicates, removes the first copy a search reaches
+ *          a node with two children takes the smallest key of its right
+ *           subtree, and that key's node is removed instead
+ */
+int bst_remove(bst_t *t, int key);
+
 #endif

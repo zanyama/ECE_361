@@ -180,3 +180,62 @@ void bst_destroy(bst_t *t) {
         free(t);
     }
 }
+
+/* new (bonus): the original had no delete.
+   link is the pointer that points at the current node: &t->root at the
+   start, then &parent->leftChild or &parent->rightChild. Changing *link
+   unhooks the node, so the root needs no special case. */
+int bst_remove(bst_t *t, int key) {
+    if (t == NULL) {
+        return -1;
+    }
+
+    // search the same way bst_contains does, but keep the link, not just the node
+    struct node **link = &t->root;
+    while (*link != NULL && (*link)->data != key) {
+        // (*link)->data is the current node's key. Step down by taking the
+        // address of the child pointer, so link still points at "the
+        // pointer to the current node" one level lower.
+        // Equal keys stop the loop, so the shallowest copy is the one removed.
+        if (key < (*link)->data) {
+            link = &(*link)->leftChild;
+        }
+        else {
+            link = &(*link)->rightChild;
+        }
+    }
+
+    // fell off the tree: key is not here, nothing changed
+    if (*link == NULL) {
+        return -1;
+    }
+
+    struct node *current = *link;
+
+    // two children: copy in the smallest key of the right subtree
+    // (go right once, then left as far as possible), and remove that
+    // node instead. It has no left child, so it falls into the next case.
+    if (current->leftChild != NULL && current->rightChild != NULL) {
+        struct node **smallest = &current->rightChild;
+        while ((*smallest)->leftChild != NULL) {
+            smallest = &(*smallest)->leftChild;
+        }
+        current->data = (*smallest)->data; // the key moves; the node stays
+        // from here on, the node to unhook and free is the smallest one,
+        // and smallest is the pointer that points at it
+        link = smallest;
+        current = *smallest;
+    }
+
+    // zero or one child: whoever pointed at current now points at its
+    // only child, or NULL if it had none
+    if (current->leftChild != NULL) {
+        *link = current->leftChild;
+    }
+    else {
+        *link = current->rightChild;
+    }
+    free(current); // safe: nothing points at it anymore
+    t->count --;   // keep bst_size right
+    return 0;
+}
