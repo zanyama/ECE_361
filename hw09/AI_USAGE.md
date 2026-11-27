@@ -12,7 +12,7 @@ pointer assignments for inserting at the front, a node's count vs the
 length of its chain, and what the sanitizer's leak report meant. It gave
 hints and skeletons, and I wrote the code. After each step Claude
 compiled it, ran small checks of its own (not submitted), and pointed out
-bugs, and a longest-chain loop that read through NULL).
+bugs, which I fixed.
 
 **What Claude wrote:**
 - The empty Takes/Returns/Assumes comment template in ht.h (I filled in
@@ -22,6 +22,7 @@ bugs, and a longest-chain loop that read through NULL).
   filled in
 - The comments in ht.c, which I then went through and revised
 - A table to keep track of which tests to implement
+- the two-loop "count the wrong ones" pattern
 - The Makefile, adapted from my HW8 Makefile
 - A draft of README.md, including the two sentences on Table 2, which I
   edited
