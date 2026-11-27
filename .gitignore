@@ -16,3 +16,5 @@ hw05/tests/test_check
 hw06/replay
 hw06/tests/test_hw06
 *.pdf
+hw09/tests/test_ht
+/BinarySearchTree.c
