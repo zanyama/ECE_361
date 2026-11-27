@@ -51,3 +51,30 @@ void ht_destroy(ht_t *t) {
     free(t);
 }
 
+int ht_add(ht_t *t, int key) {
+    if (t == NULL) {
+        return -1;
+    }
+    size_t b = key % t->nbuckets;
+    struct node *current = t->buckets[b];
+    while (current != NULL) {
+        if (current->key == key) {
+            current->count ++;
+
+            return 0;
+        }
+        current = current->next;
+    }
+    struct node *n = malloc(sizeof *n);
+    if (n == NULL) {
+        return -1;
+    }
+    n->key = key;
+    n->count = 1;
+    n->next = t->buckets[b];
+    t->buckets[b] = n;
+    t->size++;
+
+    return 0;
+
+}
