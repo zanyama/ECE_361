@@ -64,3 +64,37 @@ percent. For now the store is a sorted array; equal keys go after the
 ones already there.
 
 
+## Status word
+```
+_________________________________________________
+bit: | 31 ... 6 |   5   | 4  3  2 |   1  |   0  |
+     | [unused] | vapor | [state] | AUTH | PUMP |
+```
+
+| Field  | Bit # | Width | Values                     |
+|--------|-------|-------|----------------------------|
+| PUMP   |   0   |   1   | 0 = pump off, 1 = pump on  |
+| AUTH   |   1   |   1   | 0 = lamp off, 1 = lamp on  |
+| STATE  |  2-4  |   3   | 000 = STATE_IDLE           |
+|        |       |       | 001 = STATE_AUTHORIZED     |
+|        |       |       | 010 = STATE_PUMPING        |
+|        |       |       | 011 = STATE_PAUSED         |
+|        |       |       | 100 = STATE_COMPLETE       |
+|        |       |       | 101, 110, 111 = INVALID    |
+| VAPOR  |   5   |   1   | 0 = unlocked, 1 = locked   |
+| unused |  6-31 |  26   |            ALL 0's         |
+
+We are only using 5 states, so the extra three (101, 110, 111) are not going to be used. We couldn't use only 2 bits, because we would only have the ability to have 4 states. The third bit increases that to 8, and we only use 5 of those 8.
+
+AUTH and PUMP are at bits 1 and 0, just like the `leds` register.
+This way, we can do `status & 0x3` to mask the last two bits and get the leds value.
+
+EXAMPLE:
+0x6: 00000110
+VAPOR: 0
+STATE: 001 (AUTHORIZED)
+AUTH : 1
+PUMP : 0
+
+`0x6 & 0x3: (00000110 & 00000011) = 00000010
+= 0x2`

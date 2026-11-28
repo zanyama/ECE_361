@@ -2,7 +2,7 @@ CC      = gcc
 CFLAGS  = -std=c11 -Wall -Wextra
 LDLIBS  = -lm
 
-OBJS = main.o sensor.o fsm.o store.o aux.o report.o iom361_r4.o
+OBJS = main.o sensor.o fsm.o store.o aux.o report.o iom361_r4.o bits.o status.o
 
 pump: $(OBJS)
 	$(CC) $(CFLAGS) $(OBJS) -o pump $(LDLIBS)
@@ -14,6 +14,8 @@ store.o: store.c store.h sensor.h fsm.h
 aux.o: aux.c aux.h
 report.o: report.c report.h
 iom361_r4.o: iom361_r4.c iom361_r4.h
+bits.o: bits.c bits.h
+status.o: status.c status.h bits.h fsm.h
 
 %.o: %.c
 	$(CC) $(CFLAGS) -c $< -o $@
