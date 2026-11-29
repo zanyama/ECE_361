@@ -2,7 +2,7 @@ CC      = gcc
 CFLAGS  = -std=c11 -Wall -Wextra
 LDLIBS  = -lm
 
-OBJS = main.o sensor.o fsm.o store.o aux.o report.o iom361_r4.o bits.o status.o
+OBJS = main.o sensor.o fsm.o store.o aux.o report.o iom361_r4.o bits.o status.o clock.o
 
 pump: $(OBJS)
 	$(CC) $(CFLAGS) $(OBJS) -o pump $(LDLIBS)
@@ -16,6 +16,7 @@ report.o: report.c report.h
 iom361_r4.o: iom361_r4.c iom361_r4.h
 bits.o: bits.c bits.h
 status.o: status.c status.h bits.h fsm.h
+clock.o: clock.c clock.h
 
 %.o: %.c
 	$(CC) $(CFLAGS) -c $< -o $@
@@ -44,13 +45,20 @@ tests/test_status.o: tests/test_status.c status.h bits.h fsm.h
 tests/test_status: tests/test_status.o status.o bits.o
 	$(CC) $(CFLAGS) tests/test_status.o status.o bits.o -o tests/test_status $(LDLIBS)
 
-test: pump tests/test_sensor tests/test_store tests/test_fsm tests/test_status
+tests/test_clock.o: tests/test_clock.c clock.h
+	$(CC) $(CFLAGS) -I. -c tests/test_clock.c -o tests/test_clock.o
+
+tests/test_clock: tests/test_clock.o clock.o
+	$(CC) $(CFLAGS) tests/test_clock.o clock.o -o tests/test_clock $(LDLIBS)
+
+test: pump tests/test_sensor tests/test_store tests/test_fsm tests/test_status tests/test_clock
 	./tests/test_sensor
 	./tests/test_store
 	./tests/test_fsm
 	./tests/test_status
+	./tests/test_clock
 
 clean:
-	rm -f *.o tests/*.o pump tests/test_sensor tests/test_store tests/test_fsm tests/test_status
+	rm -f *.o tests/*.o pump tests/test_sensor tests/test_store tests/test_fsm tests/test_status tests/test_clock
 
 .PHONY: test clean
