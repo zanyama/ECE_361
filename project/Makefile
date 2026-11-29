@@ -66,14 +66,7 @@ tests/test_report: tests/test_report.o report.o store.o clock.o fsm.o
 	$(CC) $(CFLAGS) tests/test_report.o report.o store.o clock.o fsm.o -o tests/test_report $(LDLIBS)
 
 test: pump tests/test_sensor tests/test_store tests/test_fsm tests/test_status tests/test_clock tests/test_aux tests/test_report
-	./tests/test_sensor
-	./tests/test_store
-	./tests/test_fsm
-	./tests/test_status
-	./tests/test_clock
-	./tests/test_aux
-	./tests/test_report
-	sh tests/regress.sh
+	sh tests/run_all.sh
 
 clean:
 	rm -f *.o tests/*.o pump tests/test_sensor tests/test_store tests/test_fsm tests/test_status tests/test_clock tests/test_aux tests/test_report
