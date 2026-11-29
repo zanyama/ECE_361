@@ -1,0 +1,17 @@
+# sale.txt: one sale with a vapor pause (written by Claude, for trying main.c)
+start 1791273600                # 2026-10-06 08:00:00 UTC
+# tick  temp   rh    switches
+0       25.0   50    0x0
+2       25.0   50    0x1      # CARD pressed: AUTHORIZED
+3       25.0   50    0x0      # and released
+5       25.0   52    0x2      # squeeze: PUMPING
+10      44.0   55    0x2      # warm, still under 45.0
+12      46.0   58    0x2      # too hot: PAUSED, motor off
+14      43.0   60    0x2      # cooler, but not at or below 42.0 yet
+16      41.5   72    0x2      # cool again (TEMP_OK), still PAUSED
+17      41.5   72    0x0      # release
+18      41.5   74    0x2      # a new squeeze: PUMPING again
+24      41.0   75    0x0      # release: PAUSED
+25      41.0   75    0x4      # HANG_UP: COMPLETE
+26      41.0   75    0x0      # and released; 5 ticks later, IDLE
+32      41.0   70    0x0

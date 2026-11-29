@@ -1,19 +1,256 @@
-#include <stdio.h>
-#include "iom361_r4.h"
+/* main.c: the fuel pump. Replays a scenario file one tick (one second) at a
+ * time: set the world, read the sensor and switches, turn what changed into
+ * events, run the state machine, drive the lights, record the tick, print a
+ * trace line. With --report t0 t1, prints only the report at the end.
+ *
+ * Skeleton by Claude: the includes, the constants, pump_t, the signatures,
+ * main()'s setup and teardown, and the TODO steps. The bodies marked TODO are
+ * yours. The loop body ports your HW6 main loop. Delete the (void) lines and
+ * placeholder returns as you fill them in. */
 
-#define DEVICE_NAME  "Fuel pump"
+#include <stdio.h>
+#include <stdlib.h>     /* strtoll */
+#include <string.h>     /* strcmp */
+#include "iom361_r4.h"
+#include "scenario.h"   /* from HW6 */
+#include "panel.h"      /* from HW6: panel_pressed, panel_released */
+#include "sensor.h"
+#include "fsm.h"
+#include "status.h"
+#include "clock.h"
+#include "store.h"
+#include "aux.h"
+#include "report.h"
+
 #define NUM_SWITCHES 3
 #define NUM_LEDS     2
 
-int main(void)
-{
-    int rc;
-    uint32_t *base = iom361_initialize(NUM_SWITCHES, NUM_LEDS, &rc);
-    if (base == NULL) {
-        fprintf(stderr, "iom361_initialize failed: %d\n", rc);
+/* switch bits (ASSIGNMENT.md, Inputs and outputs) */
+#define SW_CARD     (1u << 0)
+#define SW_TRIGGER  (1u << 1)
+#define SW_HANG_UP  (1u << 2)
+
+/* the rules (ASSIGNMENT.md, Operating rules) */
+#define LITERS_PER_TICK     0.5f
+#define LITER_LIMIT         40.0f
+#define AUTH_TIMEOUT_TICKS  60
+#define DONE_TIMEOUT_TICKS  5
+#define TEMP_HIGH_C         45.0f    /* above this: too hot */
+#define TEMP_OK_C           42.0f    /* at or below this: cool again */
+
+/* the humidity question aux answers at the end of a trace run */
+#define RH_QUESTION         70.0f
+
+/* everything the pump remembers from one tick to the next */
+typedef struct {
+    fsm_state_t state;
+    int   pump_on;      /* PUMP lamp (LED bit 0) */
+    int   auth_on;      /* AUTH lamp (LED bit 1) */
+    int   too_hot;      /* vapor interlock: set above 45.0 C, cleared at or below 42.0 C */
+    float liters;       /* pumped in this sale */
+    int   idle_ticks;   /* ticks in AUTHORIZED, or PAUSED while cool, without a squeeze */
+    int   done_ticks;   /* ticks in COMPLETE */
+} pump_t;
+
+/* prints what failed and returns 1 if rc is nonzero (from HW6) */
+static int failed(int rc, const char *what) {
+    if (rc != 0) {
+        fprintf(stderr, "%s failed: %d\n", what, rc);
+        return 1;
+    }
+    return 0;
+}
+
+/* the RGB LED value for a state: the colors in SPEC.md */
+static uint32_t rgb_for(fsm_state_t s) {
+    switch (s) {
+        case STATE_IDLE:
+            return build_rgb_reg(1,   0,   0, 255);
+        case STATE_AUTHORIZED:
+            return build_rgb_reg(1, 255, 255,   0);
+        case STATE_PUMPING:
+            return build_rgb_reg(1,   0, 255,   0);
+        case STATE_PAUSED:
+            return build_rgb_reg(1, 255,   0,   0);
+        case STATE_COMPLETE:
+            return build_rgb_reg(1, 255, 255, 255);
+        default:
+            return build_rgb_reg(0,   0,   0,   0);
+    }
+}
+
+/* what an action does to the two lamps */
+static void apply_action(pump_t *p, fsm_action_t a) {
+    switch (a) {
+        case ACTION_START_SALE:
+            p->auth_on = 1;
+            p->liters = 0;
+            break;
+        case ACTION_MOTOR_ON:
+            p->pump_on = 1;
+            break;
+        case ACTION_MOTOR_OFF:
+            p->pump_on = 0;
+            break;
+        case ACTION_BOTH_OFF:
+            p->pump_on = 0;
+            p->auth_on = 0;
+            break;
+        case ACTION_LAMP_OFF:
+            p->auth_on = 0;
+            break;
+        default:
+            break;
+    }
+}
+
+/* sends one event through the state machine */
+static void step(pump_t *p, fsm_event_t e) {
+    fsm_action_t a;
+    fsm_state_t next = fsm_step(p->state, e, &a);
+    apply_action(p, a);
+    if (next != p->state) {
+        p->idle_ticks = 0;
+        p->done_ticks = 0;
+    }
+    p->state = next;
+}
+
+/* turns this tick's changes into events, in a fixed order */
+static void run_events(pump_t *p, uint32_t pressed, uint32_t released, float temp_c) {
+    /* TODO, in this order:
+     * 1. temperature first, so a squeeze in a hot tick is refused:
+     *      not too_hot and temp_c > TEMP_HIGH_C: too_hot = 1, step(EVENT_TEMP_HIGH)
+     *      too_hot and temp_c <= TEMP_OK_C:      too_hot = 0, step(EVENT_TEMP_OK)
+     * 2. the switches (pressed / released are bit masks from panel_*):
+     *      CARD pressed:                     step(EVENT_CARD)
+     *      HANG_UP pressed:                  step(EVENT_HANG_UP)
+     *      TRIGGER pressed and not too_hot:  step(EVENT_TRIGGER_ON)
+     *          (a squeeze while too hot is ignored: SPEC.md, Decisions)
+     *      TRIGGER released:                 step(EVENT_TRIGGER_OFF)
+     * 3. the sale and the timers:
+     *      PUMPING: liters += LITERS_PER_TICK; liters >= LITER_LIMIT: step(EVENT_LIMIT_REACHED)
+     *      AUTHORIZED, or PAUSED and not too_hot:
+     *          idle_ticks++; idle_ticks >= AUTH_TIMEOUT_TICKS: step(EVENT_AUTH_TIMEOUT)
+     *      COMPLETE: done_ticks++; done_ticks >= DONE_TIMEOUT_TICKS: step(EVENT_DONE_TIMEOUT)
+     *    (a squeeze while AUTHORIZED or PAUSED moves to PUMPING, and step()
+     *     resets idle_ticks on that state change) */
+    (void)p; (void)pressed; (void)released; (void)temp_c;
+    (void)step;
+}
+
+/* packs the pump into the status word (your status module) */
+static uint32_t make_status(const pump_t *p) {
+    status_t s = {
+        .pump  = p->pump_on,
+        .auth  = p->auth_on,
+        .vapor = p->too_hot,
+        .state = p->state,
+        .valid = 1
+    };
+    return status_pack(s);
+}
+
+int main(int argc, char *argv[]) {
+    /* ./pump scenario.txt   or   ./pump scenario.txt --report t0 t1 */
+    int report_mode = (argc == 5 && strcmp(argv[2], "--report") == 0);
+    if (argc != 2 && !report_mode) {
+        fprintf(stderr, "usage: ./pump scenario.txt [--report t0 t1]\n");
+        return 1;
+    }
+    time_t t0 = 0, t1 = 0;
+    if (report_mode) {
+        t0 = (time_t)strtoll(argv[3], NULL, 10);
+        t1 = (time_t)strtoll(argv[4], NULL, 10);
+    }
+
+    /* static: the scenario struct is about 16 KB */
+    static scenario_t scen;
+    int rc = scenario_load(argv[1], &scen);
+
+    if (rc == -1) {
+        fprintf(stderr, "%s: cannot open\n", argv[1]);
         return 1;
     }
 
-    printf("%s\n", DEVICE_NAME);
+    if (rc != 0) {
+        fprintf(stderr, "%s: bad line %d\n", argv[1], rc);
+        return 1;
+    }
+
+    int io_rc;
+    uint32_t *base = iom361_initialize(NUM_SWITCHES, NUM_LEDS, &io_rc);
+
+    if (base == NULL || io_rc != 0) {
+        fprintf(stderr, "iom361 initialization failed: %d\n", io_rc);
+        return 1;
+    }
+    iom361_set_display(false);   /* only trace lines on stdout */
+
+    store_t *store = store_create();
+    aux_t *aux = aux_create();
+    if (store == NULL || aux == NULL) {
+        fprintf(stderr, "out of memory\n");
+        store_destroy(store);
+        aux_destroy(aux);
+        return 1;
+    }
+
+    pump_t p = { STATE_IDLE, 0, 0, 0, 0.0f, 0, 0 };
+    uint32_t before = 0;            /* last tick's switches */
+    int last = scen.lines[scen.num_lines - 1].tick;
+
+    for (int t = 0; t <= last; t++) {
+        const scenario_line_t *line = &scen.lines[scenario_at(&scen, t)];
+        _iom361_set_sensor1(line->temp_c, line->rh_pct);
+        _iom361_set_switches(line->switches);
+
+        //the reading:
+        reading_t r;
+        r.timestamp = clock_stamp(scen.start, t);
+        if (failed(sensor_read(base, &r.temp_c, &r.rh_pct), "sensor read")){
+            return 1;
+        }
+
+        // the switches:
+        uint32_t switches = iom361_readReg(base, SWITCHES_REG, &io_rc);
+        if (failed(io_rc, "switch read")) {
+            return 1;
+        }
+        uint32_t pressed  = panel_pressed(switches, before);
+        uint32_t released = panel_released(switches, before);
+        before = switches;
+
+        run_events(&p, pressed, released, r.temp_c);
+        //the outputs:
+        uint32_t status = make_status(&p);
+        iom361_writeReg(base, LEDS_REG, status & 0x3, &io_rc);
+        iom361_writeReg(base, RGB_LED_REG, rgb_for(p.state), &io_rc);
+
+        // the record:
+        record_t rec = { r, p.state, status };
+        store_insert(store, &rec);
+        aux_add(aux, r.rh_pct);
+
+        // the trace (not in report mode):
+        if (!report_mode) {
+            char when[CLOCK_BUF_SIZE]; clock_format(r.timestamp, when, sizeof when);
+            printf("%s state=%s temp=%.1f rh=%.1f leds=0x%x status=0x%08x\n",
+                    when, fsm_state_name(p.state), r.temp_c, r.rh_pct,
+                    (unsigned)(status & 0x3), (unsigned)status);
+        }
+    }
+
+    if (report_mode) {
+        report_print(store, t0, t1, stdout);
+    }
+
+    else {
+        printf("readings above %.0f %%RH: %zu of %zu\n", RH_QUESTION,
+               aux_count_above(aux, RH_QUESTION), aux_count(aux));
+    }
+
+    store_destroy(store);
+    aux_destroy(aux);
     return 0;
 }
