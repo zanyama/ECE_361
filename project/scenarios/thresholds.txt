@@ -1,0 +1,20 @@
+# thresholds.txt: scenario 3, every threshold exactly on its value (written by Claude)
+# Temperature: too hot means ABOVE 45.0, so 45.0 itself is fine and 45.1 is
+# too hot. Cool again means AT OR BELOW 42.0, so 42.1 is still hot and 42.0
+# is cool. Humidity: the question counts readings ABOVE 70.0, so 70.0 is
+# not counted and 70.1 is. Expect "readings above 70 %RH: 2 of 22".
+start 1791273600                # 2026-10-06 08:00:00 UTC
+# tick  temp   rh    switches
+0       25.0   50.0  0x0
+1       25.0   50.0  0x1      # CARD: AUTHORIZED
+2       25.0   50.0  0x0
+3       25.0   50.0  0x2      # squeeze: PUMPING
+5       45.0   70.0  0x2      # exactly 45.0: not above, still PUMPING; 70.0 not counted
+7       45.1   70.0  0x2      # 45.1 is above 45.0: TEMP_HIGH, PAUSED, motor off
+9       42.1   70.1  0x2      # 42.1: still too hot, PAUSED; 70.1 counted (ticks 9, 10)
+11      42.0   70.0  0x2      # exactly 42.0: TEMP_OK, but still PAUSED (SPEC: needs a new squeeze)
+12      42.0   70.0  0x0      # release
+13      42.0   70.0  0x2      # new squeeze at exactly 42.0: PUMPING
+15      42.0   70.0  0x4      # HANG_UP (trigger let go): COMPLETE
+16      42.0   70.0  0x0
+21      42.0   70.0  0x0      # IDLE from tick 20

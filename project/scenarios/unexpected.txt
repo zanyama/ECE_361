@@ -1,0 +1,53 @@
+# unexpected.txt: scenario 5, every switch changes in every state (written by Claude)
+# Switches: CARD 0x1, TRIGGER 0x2, HANG_UP 0x4. Each comment names the
+# state at the start of the tick, what changed, and what SPEC.md says
+# happens. A press is a change 0 -> 1; TRIGGER also has a release (1 -> 0).
+start 1791273600                # 2026-10-06 08:00:00 UTC
+# tick  temp   rh    switches
+# --- IDLE ---
+0       25.0   50.0  0x0
+1       25.0   50.0  0x2      # IDLE, TRIGGER on: ignored, no sale yet (stays IDLE)
+2       25.0   50.0  0x0      # IDLE, TRIGGER off: ignored
+3       25.0   50.0  0x4      # IDLE, HANG_UP: ignored
+4       25.0   50.0  0x0      # IDLE, HANG_UP released
+5       25.0   50.0  0x1      # IDLE, CARD: AUTHORIZED
+# --- AUTHORIZED ---
+6       25.0   50.0  0x0      # AUTHORIZED, CARD released
+7       25.0   50.0  0x1      # AUTHORIZED, CARD again: ignored
+8       25.0   50.0  0x0
+9       25.0   50.0  0x4      # AUTHORIZED, HANG_UP: cancels the sale, IDLE (SPEC)
+10      25.0   50.0  0x0      # IDLE, HANG_UP released
+11      25.0   50.0  0x1      # IDLE, CARD: AUTHORIZED again
+12      25.0   50.0  0x0
+13      25.0   50.0  0x2      # AUTHORIZED, TRIGGER on: PUMPING
+# --- PUMPING ---
+15      25.0   50.0  0x3      # PUMPING, CARD: ignored (SPEC), keeps pumping
+16      25.0   50.0  0x2      # PUMPING, CARD released
+18      25.0   50.0  0x0      # PUMPING, TRIGGER off: PAUSED
+# --- PAUSED ---
+19      25.0   50.0  0x1      # PAUSED, CARD: ignored
+20      25.0   50.0  0x0
+21      25.0   50.0  0x2      # PAUSED, TRIGGER on: PUMPING (it's cool)
+22      25.0   50.0  0x0      # PUMPING, TRIGGER off: PAUSED
+23      25.0   50.0  0x4      # PAUSED, HANG_UP: COMPLETE (SPEC)
+# --- COMPLETE: 5 ticks, 23 to 27 ---
+24      25.0   50.0  0x0      # COMPLETE, HANG_UP released
+25      25.0   50.0  0x3      # COMPLETE, CARD and TRIGGER on: both ignored
+26      25.0   50.0  0x4      # COMPLETE, CARD and TRIGGER off, HANG_UP on: ignored
+27      25.0   50.0  0x0      # COMPLETE, HANG_UP released; IDLE from tick 28
+# --- HANG_UP while PUMPING, with the trigger still held ---
+30      25.0   50.0  0x1      # IDLE, CARD: AUTHORIZED
+31      25.0   50.0  0x0
+32      25.0   50.0  0x2      # AUTHORIZED, TRIGGER on: PUMPING
+34      25.0   50.0  0x6      # PUMPING, HANG_UP with the trigger still held: COMPLETE
+35      25.0   50.0  0x2      # COMPLETE, HANG_UP released, trigger still held: ignored
+36      25.0   50.0  0x0      # COMPLETE, TRIGGER off: ignored; IDLE from tick 39
+# --- a trigger already held when the sale starts ---
+40      25.0   50.0  0x2      # IDLE, TRIGGER on: ignored
+41      25.0   50.0  0x3      # IDLE, CARD with the trigger held: AUTHORIZED
+42      25.0   50.0  0x2      # AUTHORIZED, still held: no new squeeze, stays AUTHORIZED
+44      25.0   50.0  0x0      # AUTHORIZED, TRIGGER off: nothing to stop
+45      25.0   50.0  0x2      # AUTHORIZED, a new squeeze: PUMPING
+46      25.0   50.0  0x4      # PUMPING, HANG_UP (trigger let go): COMPLETE
+47      25.0   50.0  0x0
+52      25.0   50.0  0x0      # IDLE from tick 51

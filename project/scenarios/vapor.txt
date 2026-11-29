@@ -1,0 +1,23 @@
+# vapor.txt: scenario 4, rule 3 (written by Claude)
+# Above 45.0 C, PUMPING goes to PAUSED, and pumping may resume only at or
+# below 42.0 C. The pump gets hot in the middle of a sale, the customer
+# keeps squeezing (ignored while hot, SPEC), it cools down, and the sale
+# finishes normally. The 60-tick timeout doesn't count while hot.
+start 1791273600                # 2026-10-06 08:00:00 UTC
+# tick  temp   rh    switches
+0       25.0   50.0  0x0
+1       25.0   50.0  0x1      # CARD: AUTHORIZED
+2       25.0   50.0  0x0
+3       30.0   50.0  0x2      # squeeze: PUMPING
+6       40.0   52.0  0x2      # warming up, still under
+8       46.0   55.0  0x2      # too hot: TEMP_HIGH, PAUSED, motor off
+10      47.0   56.0  0x0      # let go (still PAUSED)
+11      47.0   56.0  0x2      # squeeze while hot: ignored, PAUSED
+12      47.0   56.0  0x0
+14      44.0   55.0  0x2      # 44.0 is under 45 but not at or below 42: still hot, ignored
+15      44.0   55.0  0x0
+17      41.0   52.0  0x0      # 41.0: TEMP_OK, the situation clears; still PAUSED
+18      41.0   52.0  0x2      # a new squeeze: PUMPING again
+22      41.0   52.0  0x4      # HANG_UP (trigger let go): COMPLETE
+23      41.0   52.0  0x0
+29      41.0   52.0  0x0      # IDLE from tick 27

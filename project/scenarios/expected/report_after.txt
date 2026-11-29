@@ -1,0 +1,1 @@
+report: no readings in the window

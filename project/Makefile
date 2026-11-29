@@ -73,6 +73,7 @@ test: pump tests/test_sensor tests/test_store tests/test_fsm tests/test_status t
 	./tests/test_clock
 	./tests/test_aux
 	./tests/test_report
+	sh tests/regress.sh
 
 clean:
 	rm -f *.o tests/*.o pump tests/test_sensor tests/test_store tests/test_fsm tests/test_status tests/test_clock tests/test_aux tests/test_report

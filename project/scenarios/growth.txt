@@ -1,0 +1,20 @@
+# growth.txt: scenario 2, growth and search (written by Claude)
+# Twelve readings, a new humidity every tick, and nobody at the pump.
+# aux starts with room for 4, so it grows to 8 at the 5th reading and to
+# 16 at the 9th. main's last line is the search: aux_count_above(70.0)
+# counts values strictly above 70. Here that is 72, 81, 70.1, 90 and 75.5:
+# expect "readings above 70 %RH: 5 of 12". The two 70.0s and 69.9 don't count.
+start 1791273600                # 2026-10-06 08:00:00 UTC
+# tick  temp   rh    switches
+0       25.0   55.0  0x0
+1       25.0   72.0  0x0      # above 70
+2       25.0   68.0  0x0
+3       25.0   70.0  0x0      # exactly 70: not above
+4       25.0   81.0  0x0      # above 70; 5th reading: aux grows 4 -> 8
+5       25.0   70.1  0x0      # just above 70
+6       25.0   64.0  0x0
+7       25.0   90.0  0x0      # above 70
+8       25.0   70.0  0x0      # 70 again (a duplicate); 9th reading: 8 -> 16
+9       25.0   49.0  0x0      # below everything so far
+10      25.0   75.5  0x0      # above 70
+11      25.0   69.9  0x0      # just below 70

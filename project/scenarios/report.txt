@@ -1,0 +1,35 @@
+# report.txt: scenario 6, a run for --report (written by Claude)
+# 41 readings, ticks 0 to 40, start 1791273600 (2026-10-06 08:00:00 UTC),
+# so tick k is time 1791273600 + k. The humidity goes up and down, so the
+# tree (ordered by humidity) holds the records in a different order than
+# the ticks: the report has to put them back in tick order.
+# Runs (expected output for each in expected/):
+#   --report 1791273610 1791273620   both ends exactly on a reading: 11 lines
+#   --report 1791273615 1791273615   t0 == t1: exactly one line
+#   --report 1791273620 1791273610   t0 after t1: "t0 is after t1"
+#   --report 1791273500 1791273599   window before the first reading: none
+#   --report 1791273641 1791273700   window after the last reading: none
+#   --report 1791273595 1791273602   window starting before the run: ticks 0-2
+#   --report 1791273600 1791273640   the whole run: 41 lines
+start 1791273600                # 2026-10-06 08:00:00 UTC
+# tick  temp   rh    switches
+0       24.0   61.0  0x0
+2       24.5   48.5  0x1      # CARD: AUTHORIZED
+3       24.5   48.5  0x0
+4       25.0   73.2  0x2      # squeeze: PUMPING
+6       26.0   55.0  0x2
+8       27.5   80.4  0x2
+10      29.0   52.1  0x2      # tick 10: t0 of the first window
+12      31.0   66.6  0x2
+14      33.5   44.0  0x2
+15      34.0   71.0  0x2      # tick 15: the t0 == t1 window
+16      35.0   58.3  0x2
+18      36.5   77.7  0x0      # release: PAUSED
+20      37.0   50.5  0x2      # tick 20: t1 of the first window; squeeze: PUMPING
+22      36.0   63.9  0x2
+25      34.0   69.0  0x2
+28      31.0   47.2  0x4      # HANG_UP: COMPLETE
+29      30.0   47.2  0x0
+33      28.0   59.9  0x0      # IDLE from tick 33
+36      27.0   75.0  0x0
+40      26.0   62.0  0x0      # tick 40: the last reading
