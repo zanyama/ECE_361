@@ -12,6 +12,7 @@ project/tests/test_store
 project/tests/test_fsm
 project/tests/test_status
 project/tests/test_clock
+project/tests/test_aux
 hw05/lock
 hw05/tests/test_lock
 hw05/tests/test_check

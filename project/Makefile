@@ -51,14 +51,21 @@ tests/test_clock.o: tests/test_clock.c clock.h
 tests/test_clock: tests/test_clock.o clock.o
 	$(CC) $(CFLAGS) tests/test_clock.o clock.o -o tests/test_clock $(LDLIBS)
 
-test: pump tests/test_sensor tests/test_store tests/test_fsm tests/test_status tests/test_clock
+tests/test_aux.o: tests/test_aux.c aux.h
+	$(CC) $(CFLAGS) -I. -c tests/test_aux.c -o tests/test_aux.o
+
+tests/test_aux: tests/test_aux.o aux.o
+	$(CC) $(CFLAGS) tests/test_aux.o aux.o -o tests/test_aux $(LDLIBS)
+
+test: pump tests/test_sensor tests/test_store tests/test_fsm tests/test_status tests/test_clock tests/test_aux
 	./tests/test_sensor
 	./tests/test_store
 	./tests/test_fsm
 	./tests/test_status
 	./tests/test_clock
+	./tests/test_aux
 
 clean:
-	rm -f *.o tests/*.o pump tests/test_sensor tests/test_store tests/test_fsm tests/test_status tests/test_clock
+	rm -f *.o tests/*.o pump tests/test_sensor tests/test_store tests/test_fsm tests/test_status tests/test_clock tests/test_aux
 
 .PHONY: test clean

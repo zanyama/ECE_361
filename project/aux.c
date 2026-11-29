@@ -1,1 +1,153 @@
+/* aux.c: the sorted dynamic array. The values live in one array on the heap
+ * that starts with room for AUX_START and doubles with realloc when full.
+ * It is kept sorted on every add, so binary search always works.
+ *
+ * SKELETON (Claude): the struct, the signatures and the TODO steps are given.
+ * You write each body. Delete the (void) lines and the placeholder returns as
+ * you fill them in; they are only there so the file compiles with no warnings. */
+
+#include <stdlib.h>
 #include "aux.h"
+
+/* the only place the fields are visible; everyone else sees aux_t * */
+struct aux {
+    float *data;        /* the values on the heap, smallest first */
+    size_t count;       /* values held; also the index of the next free slot */
+    size_t capacity;    /* room in data right now; it doubles when full */
+};
+
+/* the index of the first value that is > v, or count if there is none.
+ * Used by aux_add (a new value goes after its equals) and by aux_count_above.
+ * Only this file can call it (static). */
+static size_t upper_bound(const aux_t *a, float v) {
+    size_t lo = 0;
+    size_t hi = a->count;
+
+    while ( lo < hi ) {
+        size_t mid = lo + (hi - lo) / 2;
+
+        if (a->data[mid] <= v) {
+            lo = mid + 1; // mid is <= v: not the answer- skip past it
+        }
+        else {
+            hi = mid;     // mid is > v: might be the answer- keep it
+        }
+    }
+
+    return lo;
+}
+
+aux_t *aux_create(void) {
+
+    struct aux *a = malloc(sizeof *a);
+
+    /* out of memory */
+    if (a == NULL) {
+        return NULL;
+    }
+
+    /* room for AUX_START ints */
+    a->data = malloc(AUX_START * sizeof *a->data);
+
+    /* the struct worked but the array didn't: give the struct back so nothing leaks */
+    if (a->data == NULL) {
+        free(a);
+        return NULL;
+    }
+
+    /* stack is empty, with room for AUX_START */
+    a->count = 0;
+    a->capacity = AUX_START;
+
+    return a;
+}
+
+void aux_destroy(aux_t *a) {
+     /* nothing to free; a->data crashes on NULL */
+    if (a == NULL) {
+        return;
+    }
+
+    /* data first, since the pointer to it lives inside a */
+    free(a->data);
+    free(a);
+}
+
+int aux_add(aux_t *a, float v) {
+    if (a == NULL) {
+        return -1;
+    }
+
+    /* full: double the room before adding */
+    if (a->count >= a->capacity) {
+        size_t new_cap = a->capacity * 2;
+
+        /* realloc into second pointer */
+        float *bigger = realloc(a->data, new_cap * sizeof *a->data);
+
+        if (bigger == NULL) {
+            return -1;
+        }
+
+        a->data = bigger;
+        a->capacity = new_cap;
+    }
+
+    size_t pos = upper_bound(a, v);
+
+    for (size_t i = a->count; i > pos; i --) {
+        a->data[i] = a->data[i - 1];
+    }
+
+    a->data[pos] = v;
+    a->count++;
+
+    return 0;
+}
+
+int aux_find(const aux_t *a, float v, size_t *index) {
+    /* TODO: classic binary search
+     *   NULL or empty: -1
+     *   lo = 0, hi = count   (half-open again)
+     *   while lo < hi:
+     *     mid = lo + (hi - lo) / 2
+     *     equal:    found it; store mid in *index (if index isn't NULL), return 0
+     *     data[mid] < v: lo = mid + 1
+     *     else:          hi = mid
+     *   not found: -1 */
+    (void)a; (void)v; (void)index;
+    return -1;
+}
+
+size_t aux_count_above(const aux_t *a, float threshold) {
+    /* TODO: NULL is 0. Otherwise everything from upper_bound(a, threshold)
+     * to the end is > threshold. How many is that? */
+    (void)a; (void)threshold;
+    return 0;
+}
+
+int aux_get(const aux_t *a, size_t i, float *v) {
+
+    if (a == NULL || v == NULL || i >= a->count) {
+        return -1;
+    }
+
+    *v = a->data[i];
+    return 0;
+}
+
+size_t aux_count(const aux_t *a) {
+    if (a == NULL) {
+        return 0;
+    }
+
+    return a->count;
+}
+
+size_t aux_capacity(const aux_t *a) {
+    if (a == NULL) {
+        return 0;
+    }
+
+    return a->capacity;
+}
