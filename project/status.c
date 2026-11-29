@@ -1,6 +1,8 @@
 #include "status.h"
 #include "bits.h"
 
+
+/* given a 32-bit word, unpack its status and attributes */
 status_t status_unpack(uint32_t word) {
     status_t s;
     uint32_t unused =      get_field(word, ST_UNUSED_POS, ST_UNUSED_WIDTH);
@@ -13,7 +15,7 @@ status_t status_unpack(uint32_t word) {
 
     return s;
 }
-
+/* given a status_t, pack it into a word using our chosen format */
 uint32_t status_pack(status_t s) {
     uint32_t word = 0;
     word = set_field(word, ST_PUMP_POS,  ST_PUMP_WIDTH,  s.pump);

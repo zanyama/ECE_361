@@ -38,12 +38,19 @@ tests/test_fsm.o: tests/test_fsm.c fsm.h
 tests/test_fsm: tests/test_fsm.o fsm.o
 	$(CC) $(CFLAGS) tests/test_fsm.o fsm.o -o tests/test_fsm $(LDLIBS)
 
-test: pump tests/test_sensor tests/test_store tests/test_fsm
+tests/test_status.o: tests/test_status.c status.h bits.h fsm.h
+	$(CC) $(CFLAGS) -I. -c tests/test_status.c -o tests/test_status.o
+
+tests/test_status: tests/test_status.o status.o bits.o
+	$(CC) $(CFLAGS) tests/test_status.o status.o bits.o -o tests/test_status $(LDLIBS)
+
+test: pump tests/test_sensor tests/test_store tests/test_fsm tests/test_status
 	./tests/test_sensor
 	./tests/test_store
 	./tests/test_fsm
+	./tests/test_status
 
 clean:
-	rm -f *.o tests/*.o pump tests/test_sensor tests/test_store tests/test_fsm
+	rm -f *.o tests/*.o pump tests/test_sensor tests/test_store tests/test_fsm tests/test_status
 
 .PHONY: test clean
