@@ -1,0 +1,9 @@
+# limit.txt: pump until the 40 L limit (written by Claude)
+start 1791273600                # 2026-10-06 08:00:00 UTC
+# tick  temp   rh    switches
+0       25.0   50    0x0
+1       25.0   50    0x1      # CARD
+2       25.0   50    0x0
+3       25.0   50    0x2      # squeeze and hold: 0.5 L per tick, 40 L at tick 82
+90      25.0   50    0x0      # released long after the limit
+92      25.0   50    0x0
