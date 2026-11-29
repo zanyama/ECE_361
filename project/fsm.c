@@ -89,3 +89,21 @@ fsm_state_t fsm_step(fsm_state_t s, fsm_event_t e, fsm_action_t *action) {
 
     return t->next;
 }
+
+/* TODO (you): a table of names, indexed by state, like fsm_table:
+ *     static const char *names[STATE_COUNT] = { [STATE_IDLE] = "IDLE", ... };
+ * then: if s >= STATE_COUNT return "INVALID", else return names[s]. */
+const char *fsm_state_name(fsm_state_t s) {
+    static const char *names[STATE_COUNT] = {
+        [STATE_IDLE]        = "IDLE",
+        [STATE_AUTHORIZED]  = "AUTHORIZED",
+        [STATE_PUMPING]     = "PUMPING",
+        [STATE_PAUSED]      = "PAUSED",
+        [STATE_COMPLETE]    = "COMPLETE"
+    };
+    if (s >= STATE_COUNT) {
+        return "INVALID";
+    }
+
+    return names[s];
+}

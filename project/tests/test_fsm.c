@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <string.h>
 #include "fsm.h"
 
 /* create ints to track total number of tests and number of failures */
@@ -53,6 +54,14 @@ int main(void) {
     check_step("PAUSED+HANG_UP",          STATE_PAUSED,     EVENT_HANG_UP,       STATE_COMPLETE,   ACTION_LAMP_OFF);
     check_step("PAUSED+TEMP_OK",          STATE_PAUSED,     EVENT_TEMP_OK,       STATE_PAUSED,     ACTION_NONE);
     check_step("COMPLETE+DONE_TIMEOUT",   STATE_COMPLETE,   EVENT_DONE_TIMEOUT,  STATE_IDLE,       ACTION_NONE);
+
+    /* fsm_state_name (tests by Claude) */
+    check_int("name: IDLE",       strcmp(fsm_state_name(STATE_IDLE), "IDLE"), 0);
+    check_int("name: AUTHORIZED", strcmp(fsm_state_name(STATE_AUTHORIZED), "AUTHORIZED"), 0);
+    check_int("name: PUMPING",    strcmp(fsm_state_name(STATE_PUMPING), "PUMPING"), 0);
+    check_int("name: PAUSED",     strcmp(fsm_state_name(STATE_PAUSED), "PAUSED"), 0);
+    check_int("name: COMPLETE",   strcmp(fsm_state_name(STATE_COMPLETE), "COMPLETE"), 0);
+    check_int("name: 5 is INVALID", strcmp(fsm_state_name((fsm_state_t)5), "INVALID"), 0);
 
     printf("\n%d of %d tests passed\n", total - failures, total);
     return failures ? 1 : 0;

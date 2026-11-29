@@ -55,4 +55,10 @@ extern const fsm_transition_t fsm_table[STATE_COUNT][EVENT_COUNT];
     Assumes: s < STATE_COUNT and e < EVENT_COUNT */
 fsm_state_t fsm_step(fsm_state_t s, fsm_event_t e, fsm_action_t *action);
 
+/* fsm_state_name: the state's name for printing, e.g. "PUMPING"
+    (added by Claude for the report and the trace line)
+
+    Returns: the name; "INVALID" if s is not a real state */
+const char *fsm_state_name(fsm_state_t s);
+
 #endif

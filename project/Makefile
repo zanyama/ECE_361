@@ -12,7 +12,7 @@ sensor.o: sensor.c sensor.h iom361_r4.h
 fsm.o: fsm.c fsm.h
 store.o: store.c store.h sensor.h fsm.h
 aux.o: aux.c aux.h
-report.o: report.c report.h
+report.o: report.c report.h store.h sensor.h fsm.h clock.h
 iom361_r4.o: iom361_r4.c iom361_r4.h
 bits.o: bits.c bits.h
 status.o: status.c status.h bits.h fsm.h
@@ -57,15 +57,22 @@ tests/test_aux.o: tests/test_aux.c aux.h
 tests/test_aux: tests/test_aux.o aux.o
 	$(CC) $(CFLAGS) tests/test_aux.o aux.o -o tests/test_aux $(LDLIBS)
 
-test: pump tests/test_sensor tests/test_store tests/test_fsm tests/test_status tests/test_clock tests/test_aux
+tests/test_report.o: tests/test_report.c report.h store.h sensor.h fsm.h
+	$(CC) $(CFLAGS) -I. -c tests/test_report.c -o tests/test_report.o
+
+tests/test_report: tests/test_report.o report.o store.o clock.o fsm.o
+	$(CC) $(CFLAGS) tests/test_report.o report.o store.o clock.o fsm.o -o tests/test_report $(LDLIBS)
+
+test: pump tests/test_sensor tests/test_store tests/test_fsm tests/test_status tests/test_clock tests/test_aux tests/test_report
 	./tests/test_sensor
 	./tests/test_store
 	./tests/test_fsm
 	./tests/test_status
 	./tests/test_clock
 	./tests/test_aux
+	./tests/test_report
 
 clean:
-	rm -f *.o tests/*.o pump tests/test_sensor tests/test_store tests/test_fsm tests/test_status tests/test_clock tests/test_aux
+	rm -f *.o tests/*.o pump tests/test_sensor tests/test_store tests/test_fsm tests/test_status tests/test_clock tests/test_aux tests/test_report
 
 .PHONY: test clean
