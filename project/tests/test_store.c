@@ -38,6 +38,34 @@ static void remember(const record_t *r, void *ctx) {
     seen->n++;
 }
 
+/* ctx for remember_stamp: the timestamps seen, in the order they came */
+typedef struct {
+    long t[200];
+    int n;
+} stamps_t;
+
+/* visit function: writes down each record's timestamp */
+static void remember_stamp(const record_t *r, void *ctx) {
+    stamps_t *got = ctx;
+    if (got->n < 200) {
+        got->t[got->n] = (long) r->reading.timestamp;
+    }
+    got->n++;
+}
+
+/* inserts keys lo..hi middle first, then each half the same way,
+ * which builds the shortest tree those keys can make */
+static void insert_middle_first(store_t *s, int lo, int hi) {
+    if (lo > hi) {
+        return;
+    }
+    int mid = (lo + hi) / 2;
+    record_t r = make((float) mid);
+    store_insert(s, &r);
+    insert_middle_first(s, lo, mid - 1);
+    insert_middle_first(s, mid + 1, hi);
+}
+
 static void test_key(void) {
     record_t r = make(45.2f);
     check_int("key: 45.2 is 45", record_key(&r), 45);
@@ -98,8 +126,8 @@ static void test_walk(void) {
     store_destroy(s);
 }
 
-/* 0, 1 and 2 records are the same for the array and for any tree.
- * The 100-insert height test comes with the tree. */
+/* 0, 1 and 2 records are the same for any tree; 7 and 100 tell a real
+ * height apart from the count */
 static void test_height(void) {
     store_t *s = store_create();
     check_int("height: empty is 0",           store_height(s), 0);
@@ -110,6 +138,59 @@ static void test_height(void) {
     store_insert(s, &r);
     check_int("height: 2 records is 2",       store_height(s), 2);
     check_int("height: NULL is 0",            store_height(NULL), 0);
+    store_destroy(s);
+
+    /* 7 keys inserted middle-first make a full tree: 3 levels */
+    s = store_create();
+    float full[] = { 50.0f, 30.0f, 70.0f, 20.0f, 40.0f, 60.0f, 80.0f };
+    for (int i = 0; i < 7; i++) {
+        r = make(full[i]);
+        store_insert(s, &r);
+    }
+    check_int("height: 7 middle-first is 3",  store_height(s), 3);
+    store_destroy(s);
+
+    /* 100 rising keys: each goes right of the last, one long chain */
+    s = store_create();
+    for (int i = 0; i < 100; i++) {
+        r = make((float) i);
+        store_insert(s, &r);
+    }
+    check_int("height: 100 rising is 100",    store_height(s), 100);
+    store_destroy(s);
+
+    /* 100 keys, middle-first: as short as 100 nodes can be, 7 levels */
+    s = store_create();
+    insert_middle_first(s, 0, 99);
+    check_int("height: 100 middle-first is 7", store_height(s), 7);
+    check_int("height: 100 middle-first count", store_count(s), 100);
+    store_destroy(s);
+}
+
+/* duplicates: find and walk hand back same-key records in insert order.
+ * The timestamp records the order they went in. */
+static void test_dup_order(void) {
+    store_t *s = store_create();
+    float in[] = { 50.2f, 30.0f, 50.8f, 70.0f, 50.0f, 50.5f };
+    int n = sizeof in / sizeof in[0];
+    for (int i = 0; i < n; i++) {
+        record_t r = make(in[i]);
+        r.reading.timestamp = i;
+        store_insert(s, &r);
+    }
+
+    stamps_t got = { {0}, 0 };
+    store_find(s, 50, remember_stamp, &got);
+    int ok = got.n == 4 && got.t[0] == 0 && got.t[1] == 2
+                        && got.t[2] == 4 && got.t[3] == 5;
+    check_int("dups: find gives insert order", ok, 1);
+
+    got.n = 0;
+    store_walk(s, remember_stamp, &got);
+    /* key order 30, 50 x4, 70; the 50s by insert order */
+    ok = got.n == 6 && got.t[0] == 1 && got.t[1] == 0 && got.t[2] == 2
+                    && got.t[3] == 4 && got.t[4] == 5 && got.t[5] == 3;
+    check_int("dups: walk gives insert order", ok, 1);
     store_destroy(s);
 }
 
@@ -151,6 +232,7 @@ int main(void) {
     test_find();
     test_walk();
     test_height();
+    test_dup_order();
 
     printf("\n%d of %d tests passed\n", total - failures, total);
     return failures ? 1 : 0;

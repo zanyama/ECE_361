@@ -7,11 +7,19 @@
 #define STORE_MAX   2       /* stores that can exist at the same time */
 #define STORE_CAP   1024    /* records one store can hold */
 
+
+struct node {
+    record_t record;
+    struct node *leftChild;
+    struct node *rightChild;
+};
+
 /* the only place struct store is completed: callers never see this */
 struct store {
-    record_t records[STORE_CAP];    /* sorted by record_compare */
-    int n;                          /* records in use: records[0..n-1] */
+    struct node nodes[STORE_CAP];
+    int n;                          /* records in use: nodes[0..n-1] */
     int in_use;                     /* 1 if handed out, 0 if free */
+    struct node *root;
 };
 
 /* the pool: every store that can ever exist (no malloc) */
@@ -35,10 +43,10 @@ store_t *store_create(void) {
         if (!pool[i].in_use) {
             pool[i].in_use = 1;
             pool[i].n = 0;
+            pool[i].root = NULL;
             return &pool[i];
         }
     }
-
     return NULL;
 }
 
@@ -49,6 +57,7 @@ void store_destroy(store_t *s) {
 
     s->in_use = 0;
     s->n = 0;
+    s->root = NULL;
 }
 
 int store_insert(store_t *s, const record_t *r) {
@@ -56,21 +65,42 @@ int store_insert(store_t *s, const record_t *r) {
         return -1;
     }
 
-    // find where r goes: after every record that is smaller or the same
-    int i = 0;
-    while (i < s->n && record_compare(&s->records[i], r) <= 0) {
-        i++;
+    struct node *newNode = &s->nodes[s->n];
+    newNode->record = *r;
+    newNode->leftChild  = NULL;
+    newNode->rightChild = NULL;
+
+    if (s->root == NULL) {
+        s->root = newNode;
+        s->n++;
+        return 0;
     }
 
-    // move the later records up by one, starting from the end
-    for (int j = s->n; j > i; j--) {
-        s->records[j] = s->records[j - 1];
+    struct node *current = s->root;
+    struct node *parent;
+
+    while(1) {
+        parent = current; // remember where we came from
+
+        /* smaller, go left: */
+        if (record_compare(r, &parent->record) < 0) {
+            current = current->leftChild;
+            if (current == NULL) {
+                parent->leftChild = newNode;
+                s->n++;
+                return 0;
+            }
+        }
+        /* greater than or equal, go right */
+        else {
+            current = current->rightChild;
+            if (current == NULL) {
+                parent->rightChild = newNode;
+                s->n++;
+                return 0;
+            }
+        }
     }
-
-    s->records[i] = *r;
-    s->n++;
-
-    return 0;
 }
 
 int store_count(const store_t *s) {
@@ -81,22 +111,40 @@ int store_count(const store_t *s) {
     return s->n;
 }
 
-/* ---- added for find / walk / height (skeleton by Claude, bodies by you) ---- */
 
 int store_find(const store_t *s, int key, store_visit_t visit, void *ctx) {
     if (s == NULL) {
         return 0;
     }
-    size_t found = 0;
-    for (int i = 0; i < s->n; i ++) {
-        if (record_key(&s->records[i]) == key) {
-           found ++;
+    int found = 0;
+    struct node *current = s->root;
+    while (current != NULL) {
+        int k = record_key(&current->record);
+        if (key < k) {
+            current = current->leftChild;
+        }
+        else if (key > k) {
+            current = current->rightChild;
+        }
+        else {
+            found ++;
             if (visit != NULL) {
-                visit(&s->records[i], ctx);
+                visit(&current->record, ctx);
             }
+            current = current->rightChild;
         }
     }
     return found;
+}
+static void walk_node(const struct node *n, store_visit_t visit, void *ctx) {
+    if (n == NULL) {
+        return;
+    }
+    // walk left
+    walk_node(n->leftChild, visit, ctx);
+    visit(&n->record, ctx);
+    // walk right
+    walk_node(n->rightChild, visit, ctx);
 }
 
 void store_walk(const store_t *s, store_visit_t visit, void *ctx) {
@@ -104,11 +152,23 @@ void store_walk(const store_t *s, store_visit_t visit, void *ctx) {
     if (s == NULL || visit == NULL) {
         return;
     }
+    walk_node(s->root, visit, ctx);
+}
 
-    for (int i = 0; i < s->n; i++) {
-        visit(&s->records[i], ctx);
+static int node_height(const struct node *n) {
+    if (n == NULL) {
+        return 0;
     }
-
+    int left = node_height(n->leftChild);
+    int right = node_height(n->rightChild);
+    int longer;
+    if (left > right) {
+        longer = left;
+    }
+    else {
+        longer = right;
+    }
+    return longer + 1;
 }
 
 int store_height(const store_t *s) {
@@ -117,5 +177,5 @@ int store_height(const store_t *s) {
         return 0;
     }
 
-    return s->n;
+    return node_height(s->root);
 }

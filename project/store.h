@@ -7,7 +7,8 @@
 
 /*
  * store: keeps a record of every reading, ordered by relative humidity
- * quantized to 1 %. A sorted array for now; the tree replaces it in week 8.
+ * quantized to 1 %, in a binary search tree. Equal keys go right, so
+ * records with the same key stay in insert order.
  */
 
 /* one tick: the reading, the state at that moment, and the status word */
@@ -83,9 +84,8 @@ void store_walk(const store_t *s, store_visit_t visit, void *ctx);
 
 /*
 store_height: the height of the tree, in nodes: 0 when empty, 1 with
-              one record. The sorted array has no tree yet, so for now
-              this is the height of the worst case, a tree that is one
-              long chain: the count. The tree (week 8) gives the real one.
+              one record. The tree is not balanced: keys that only
+              rise (or only fall) make one long chain, height = count.
 
     Returns: the height; 0 for NULL
 */
