@@ -31,10 +31,10 @@
 #define SW_HANG_UP  (1u << 2)
 
 /* the rules (ASSIGNMENT.md, Operating rules) */
-#define LITERS_PER_TICK     0.5f
+#define LITERS_PER_TICK      0.5f
 #define LITER_LIMIT         40.0f
 #define AUTH_TIMEOUT_TICKS  60
-#define DONE_TIMEOUT_TICKS  5
+#define DONE_TIMEOUT_TICKS   5
 #define TEMP_HIGH_C         45.0f    /* above this: too hot */
 #define TEMP_OK_C           42.0f    /* at or below this: cool again */
 
@@ -118,25 +118,44 @@ static void step(pump_t *p, fsm_event_t e) {
 
 /* turns this tick's changes into events, in a fixed order */
 static void run_events(pump_t *p, uint32_t pressed, uint32_t released, float temp_c) {
-    /* TODO, in this order:
-     * 1. temperature first, so a squeeze in a hot tick is refused:
-     *      not too_hot and temp_c > TEMP_HIGH_C: too_hot = 1, step(EVENT_TEMP_HIGH)
-     *      too_hot and temp_c <= TEMP_OK_C:      too_hot = 0, step(EVENT_TEMP_OK)
-     * 2. the switches (pressed / released are bit masks from panel_*):
-     *      CARD pressed:                     step(EVENT_CARD)
-     *      HANG_UP pressed:                  step(EVENT_HANG_UP)
-     *      TRIGGER pressed and not too_hot:  step(EVENT_TRIGGER_ON)
-     *          (a squeeze while too hot is ignored: SPEC.md, Decisions)
-     *      TRIGGER released:                 step(EVENT_TRIGGER_OFF)
-     * 3. the sale and the timers:
-     *      PUMPING: liters += LITERS_PER_TICK; liters >= LITER_LIMIT: step(EVENT_LIMIT_REACHED)
-     *      AUTHORIZED, or PAUSED and not too_hot:
-     *          idle_ticks++; idle_ticks >= AUTH_TIMEOUT_TICKS: step(EVENT_AUTH_TIMEOUT)
-     *      COMPLETE: done_ticks++; done_ticks >= DONE_TIMEOUT_TICKS: step(EVENT_DONE_TIMEOUT)
-     *    (a squeeze while AUTHORIZED or PAUSED moves to PUMPING, and step()
-     *     resets idle_ticks on that state change) */
-    (void)p; (void)pressed; (void)released; (void)temp_c;
-    (void)step;
+    if (!p->too_hot && temp_c > TEMP_HIGH_C) {
+        p->too_hot = 1;
+        step(p, EVENT_TEMP_HIGH);
+    }
+    else if (p->too_hot && temp_c <= TEMP_OK_C) {
+        p->too_hot = 0;
+        step(p, EVENT_TEMP_OK);
+    }
+    if (pressed & SW_CARD) {
+        step(p, EVENT_CARD);
+    }
+    if (pressed & SW_HANG_UP) {
+        step(p, EVENT_HANG_UP);
+    }
+    if ((pressed & SW_TRIGGER) && !p->too_hot) {
+        step(p, EVENT_TRIGGER_ON);
+    }
+    if (released & SW_TRIGGER) {
+        step(p, EVENT_TRIGGER_OFF);
+    }
+    if (p->state == STATE_PUMPING) {
+        p->liters += LITERS_PER_TICK;
+        if (p->liters >= LITER_LIMIT) {
+            step(p, EVENT_LIMIT_REACHED);
+        }
+    }
+    else if (p->state == STATE_AUTHORIZED || (p->state == STATE_PAUSED && !p->too_hot)) {
+        p->idle_ticks++;
+        if (p->idle_ticks >= AUTH_TIMEOUT_TICKS) {
+            step(p, EVENT_AUTH_TIMEOUT);
+        }
+    }
+    else if (p->state == STATE_COMPLETE) {
+        p->done_ticks++;
+        if (p->done_ticks >= DONE_TIMEOUT_TICKS) {
+            step(p, EVENT_DONE_TIMEOUT);
+        }
+    }
 }
 
 /* packs the pump into the status word (your status module) */
