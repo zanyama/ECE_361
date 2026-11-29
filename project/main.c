@@ -118,6 +118,12 @@ static void step(pump_t *p, fsm_event_t e) {
 
 /* turns this tick's changes into events, in a fixed order */
 static void run_events(pump_t *p, uint32_t pressed, uint32_t released, float temp_c) {
+    /* the state at the start of the tick. The timers count only whole ticks
+       spent in a state, so the tick a state is entered doesn't count:
+       COMPLETE always lasts 5 ticks and AUTHORIZED 60, whichever event
+       started them (fix by Claude) */
+    fsm_state_t was = p->state;
+
     if (!p->too_hot && temp_c > TEMP_HIGH_C) {
         p->too_hot = 1;
         step(p, EVENT_TEMP_HIGH);
@@ -144,13 +150,14 @@ static void run_events(pump_t *p, uint32_t pressed, uint32_t released, float tem
             step(p, EVENT_LIMIT_REACHED);
         }
     }
-    else if (p->state == STATE_AUTHORIZED || (p->state == STATE_PAUSED && !p->too_hot)) {
+    else if (p->state == was &&
+             (p->state == STATE_AUTHORIZED || (p->state == STATE_PAUSED && !p->too_hot))) {
         p->idle_ticks++;
         if (p->idle_ticks >= AUTH_TIMEOUT_TICKS) {
             step(p, EVENT_AUTH_TIMEOUT);
         }
     }
-    else if (p->state == STATE_COMPLETE) {
+    else if (p->state == STATE_COMPLETE && was == STATE_COMPLETE) {
         p->done_ticks++;
         if (p->done_ticks >= DONE_TIMEOUT_TICKS) {
             step(p, EVENT_DONE_TIMEOUT);
