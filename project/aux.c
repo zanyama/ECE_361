@@ -106,24 +106,40 @@ int aux_add(aux_t *a, float v) {
 }
 
 int aux_find(const aux_t *a, float v, size_t *index) {
-    /* TODO: classic binary search
-     *   NULL or empty: -1
-     *   lo = 0, hi = count   (half-open again)
-     *   while lo < hi:
-     *     mid = lo + (hi - lo) / 2
-     *     equal:    found it; store mid in *index (if index isn't NULL), return 0
-     *     data[mid] < v: lo = mid + 1
-     *     else:          hi = mid
-     *   not found: -1 */
-    (void)a; (void)v; (void)index;
-    return -1;
+    if (a == NULL || a->count == 0) {
+        return -1;
+    }
+    size_t lo = 0;
+    size_t hi = a->count;
+
+    while ( lo < hi ) {
+        size_t mid = lo + (hi - lo) / 2;
+
+        if (a->data[mid] == v) {
+            if (index != NULL) {
+                *index = mid;
+            }
+            return 0;
+        }
+
+        else if (a->data[mid] < v) {
+            lo = mid + 1; // mid is < v: not the answer- skip past it
+        }
+
+        else {
+            hi = mid;     // mid is > v: might be the answer- keep it
+        }
+    }
+
+   return -1;
 }
 
 size_t aux_count_above(const aux_t *a, float threshold) {
-    /* TODO: NULL is 0. Otherwise everything from upper_bound(a, threshold)
-     * to the end is > threshold. How many is that? */
-    (void)a; (void)threshold;
-    return 0;
+    if (a == NULL) {
+        return 0;
+    }
+
+    return a->count - upper_bound(a, threshold);
 }
 
 int aux_get(const aux_t *a, size_t i, float *v) {
