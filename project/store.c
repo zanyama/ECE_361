@@ -17,10 +17,15 @@ struct store {
 /* the pool: every store that can ever exist (no malloc) */
 static store_t pool[STORE_MAX];
 
-int record_compare(const record_t *a, const record_t *b) {
+int record_key(const record_t *r) {
     // floor: 45.0 to 45.9 are all 45
-    int ka = (int) floor(a->reading.rh_pct);
-    int kb = (int) floor(b->reading.rh_pct);
+    int k = (int) floor(r->reading.rh_pct);
+    return k;
+}
+
+int record_compare(const record_t *a, const record_t *b) {
+    int ka = record_key(a);
+    int kb = record_key(b);
 
     return ka - kb;
 }
@@ -69,6 +74,45 @@ int store_insert(store_t *s, const record_t *r) {
 }
 
 int store_count(const store_t *s) {
+    if (s == NULL) {
+        return 0;
+    }
+
+    return s->n;
+}
+
+/* ---- added for find / walk / height (skeleton by Claude, bodies by you) ---- */
+
+int store_find(const store_t *s, int key, store_visit_t visit, void *ctx) {
+    if (s == NULL) {
+        return 0;
+    }
+    size_t found = 0;
+    for (int i = 0; i < s->n; i ++) {
+        if (record_key(&s->records[i]) == key) {
+           found ++;
+            if (visit != NULL) {
+                visit(&s->records[i], ctx);
+            }
+        }
+    }
+    return found;
+}
+
+void store_walk(const store_t *s, store_visit_t visit, void *ctx) {
+
+    if (s == NULL || visit == NULL) {
+        return;
+    }
+
+    for (int i = 0; i < s->n; i++) {
+        visit(&s->records[i], ctx);
+    }
+
+}
+
+int store_height(const store_t *s) {
+
     if (s == NULL) {
         return 0;
     }
