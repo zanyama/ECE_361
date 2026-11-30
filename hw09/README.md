@@ -41,5 +41,4 @@ test stops there. It checks (20 checks):
 | 10, 20, 30, ..., 10000 | 1000    | 10            |
 | 10, 20, 30, ..., 10000 | 1009    | 1             |
 
-Row 3 gives 10 and not 1 because every key and 1000 are multiples of 10.
-If you divide a multiple of 10 by another multiple of 10, the remainder is also gonna be a multiple of 10, and all 1000 keys land in only 100 of the 1000 buckets (0, 10...990), 10 to each. 1009 is prime, so it shares no factor with 10, and the remainders of the keys spread over the buckets instead of repeating, so each key gets its own.
+Row 3 gives 10 and not 1 because every key and 1000 are multiples of 10, so the remainder is also going to be a multiple of 10, and all 1000 keys land in only 100 of the 1000 buckets (0, 10...990), 10 to each. 1009 is prime, so it shares no factor with 10, and the remainders of the keys spread over the buckets instead of repeating, so each key gets its own.
