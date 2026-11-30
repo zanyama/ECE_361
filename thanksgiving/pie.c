@@ -20,8 +20,12 @@
 //       whatever k is. To hide the time spent waiting on memory, 4 guests'
 //       walks go down the tree at the same time.
 //
-// CUTOFF = 16 is where time x memory crosses over on 1,000,000 guests:
-// below it the circle wins, above it the tree wins.
+// CUTOFF = 12 is where the two take the same CPU time on 1,000,000 guests:
+// below it the circle is faster, above it the tree is.
+//
+// Both modes read their input and write their output through their own
+// 64 KB buffers (struct reader, struct writer), which is faster than fgets
+// and printf.
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,7 +33,7 @@
 #include <stdint.h>
 
 #define K_MAX 2000000000LL   // the largest k the contest allows
-#define CUTOFF 16            // k <= CUTOFF: circle, k > CUTOFF: tree
+#define CUTOFF 12            // k <= CUTOFF: circle, k > CUTOFF: tree
 
 // Reads k from the command line: digits only, from 1 to K_MAX.
 // Returns 0 and stores k on success, -1 for anything else ("", "0", "-3",
@@ -57,6 +61,89 @@ static int parse_k(const char *s, long long *k) {
 }
 
 // ---------------------------------------------------------------------------
+// Fast input and output (used by both modes)
+// ---------------------------------------------------------------------------
+// fgets + strlen look at every byte of a line twice, and printf reads its
+// "%s" format again for every guest. Instead, the input is read 64 KB at a
+// time and each '\n' is found with memchr, and the output is collected in
+// our own 64 KB buffer that goes out with one fwrite whenever it is full.
+
+// The input buffer: buf[pos .. end) has been read but not used yet.
+struct reader {
+    char buf[1 << 16];
+    size_t pos, end;
+    int eof;              // 1 once fread has reached the end of the input
+};
+
+// Points *line at the next line (without its '\n') and sets *len.
+// Returns 1, or 0 when there are no lines left. *line points into the
+// buffer, so it is only good until the next call: the caller copies it.
+static int next_line(struct reader *rd, char **line, size_t *len) {
+    for (;;) {
+        char *start = rd->buf + rd->pos;
+        char *nl = memchr(start, '\n', rd->end - rd->pos);
+        if (nl != NULL) {                    // a whole line is in the buffer
+            *line = start;
+            *len = (size_t)(nl - start);
+            rd->pos = (size_t)(nl - rd->buf) + 1;
+            return 1;
+        }
+        if (rd->eof) {
+            if (rd->pos == rd->end) {        // nothing left at all
+                return 0;
+            }
+            *line = start;                   // the last line had no '\n'
+            *len = rd->end - rd->pos;
+            rd->pos = rd->end;
+            return 1;
+        }
+        // Only part of a line is left: move it to the front of the buffer
+        // and read more behind it. A name is at most 40 characters (160
+        // bytes in UTF-8), so a whole line always fits.
+        size_t rest = rd->end - rd->pos;
+        memmove(rd->buf, start, rest);
+        rd->pos = 0;
+        rd->end = rest;
+        size_t got = fread(rd->buf + rest, 1, sizeof rd->buf - rest, stdin);
+        rd->end += got;
+        if (got == 0) {
+            rd->eof = 1;
+        }
+    }
+}
+
+// The output buffer: buf[0 .. len) is waiting to be written.
+struct writer {
+    char buf[1 << 16];
+    size_t len;
+};
+
+// Adds n bytes to the output, writing the buffer out first if they don't fit.
+static void put(struct writer *w, const char *s, size_t n) {
+    if (w->len + n > sizeof w->buf) {
+        fwrite(w->buf, 1, w->len, stdout);
+        w->len = 0;
+    }
+    memcpy(w->buf + w->len, s, n);
+    w->len += n;
+}
+
+// Adds one output line: the prefix ("couch: " or "last slice: ", plen
+// bytes long), the name, and '\n'.
+static void put_guest(struct writer *w, const char *prefix, size_t plen,
+                      const char *name) {
+    put(w, prefix, plen);
+    put(w, name, strlen(name));
+    put(w, "\n", 1);
+}
+
+// Writes out whatever is still in the buffer. Called once, at the end.
+static void flush(struct writer *w) {
+    fwrite(w->buf, 1, w->len, stdout);
+    w->len = 0;
+}
+
+// ---------------------------------------------------------------------------
 // The circle (used when k <= CUTOFF)
 // ---------------------------------------------------------------------------
 
@@ -71,17 +158,17 @@ struct guest {
 // Reads one name per line into a circle, in seating order.
 // Returns the LAST guest (the one just before the first), or NULL if there
 // are no guests. *count gets the number of guests.
-static struct guest *read_guests(long long *count) {
-    char line[256];   // a name is at most 40 characters, and a UTF-8
-                      // character can take 4 bytes: 160 bytes + \r\n fits
+static struct guest *read_guests(struct reader *rd, long long *count) {
     struct guest *head = NULL;
     struct guest *tail = NULL;
     *count = 0;
 
-    while (fgets(line, sizeof line, stdin) != NULL) {
-        // strip the line ending: \n, or \r\n from a Windows editor
-        size_t len = strlen(line);
-        while (len > 0 && (line[len-1] == '\n' || line[len-1] == '\r')) {
+    char *line;
+    size_t len;
+    while (next_line(rd, &line, &len)) {
+        // next_line already dropped the '\n'; a Windows editor also
+        // leaves a '\r' before it
+        while (len > 0 && line[len-1] == '\r') {
             len--;
         }
         if (len == 0) {               // empty lines are skipped
@@ -111,9 +198,15 @@ static struct guest *read_guests(long long *count) {
 
 // Plays the whole game on the circle.
 static void run_circle(long long k) {
+    struct reader rd;             // 64 KB input buffer, on the stack
+    struct writer out;            // 64 KB output buffer, on the stack
+    rd.pos = 0;
+    rd.end = 0;
+    rd.eof = 0;
+    out.len = 0;
 
     long long n;
-    struct guest *last = read_guests(&n);
+    struct guest *last = read_guests(&rd, &n);
 
     if (last == NULL) {
         printf("no guests: more pie for the cook\n");
@@ -141,14 +234,15 @@ static void run_circle(long long k) {
         // the guest after "before" leaves: unlink them and free them now
         struct guest *leaving = before->next;
         before->next = leaving->next;
-        printf("couch: %s\n", leaving->name);
+        put_guest(&out, "couch: ", 7, leaving->name);
         free(leaving);
         m--;
         // "before" stays where it is: the next count starts at the guest
         // after the one who just left, which is before->next again
     }
 
-    printf("last slice: %s\n", before->name);
+    put_guest(&out, "last slice: ", 12, before->name);
+    flush(&out);                  // write out what is still in the buffer
     free(before);
 
     return;
@@ -179,14 +273,14 @@ struct node {
 // linked in seating order through rightChild as a plain list that ends in
 // NULL. build_tree turns that list into the tree. Returns the first guest,
 // or NULL if there are none. *count gets the number of guests.
-static struct node *read_nodes(long long *count) {
-    char line[256];
+static struct node *read_nodes(struct reader *rd, long long *count) {
     struct node *head = NULL;
     struct node *tail = NULL;
     *count = 0;
-    while (fgets(line, sizeof line, stdin) != NULL) {
-        size_t len = strlen(line);
-        while (len > 0 && (line[len-1] == '\n' || line[len-1] == '\r')) {
+    char *line;
+    size_t len;
+    while (next_line(rd, &line, &len)) {
+        while (len > 0 && line[len-1] == '\r') {
             len--;
         }
         if (len == 0) {
@@ -303,23 +397,17 @@ static uint32_t next_rank(long long *pos, long long *m, long long k) {
     return (uint32_t)*pos;
 }
 
-// Prints one guest in leaving order.
+// Prints one guest in leaving order, into the output buffer w.
 //   *left: how many guests have not been printed yet
 // The very last guest printed gets the last slice; everyone else the couch.
-// fputs is a bit faster than printf, which has to read the "%s" format
-// every time.
-static void say(struct node *g, long long *left) {
+static void say(struct writer *w, struct node *g, long long *left) {
     (*left)--;
-    const char *prefix;
     if (*left == 0) {
-        prefix = "last slice: ";
+        put_guest(w, "last slice: ", 12, g->name);
     }
     else {
-        prefix = "couch: ";
+        put_guest(w, "couch: ", 7, g->name);
     }
-    fputs(prefix, stdout);
-    fputs(g->name, stdout);
-    fputc('\n', stdout);
 }
 
 // Frees every node, children first. Post-order matters: after free(t) we
@@ -352,8 +440,15 @@ static void free_tree(struct node *t) {
 // higher up the tree and finish first, but the output has to be in
 // leaving order: t0, t1, t2, t3.
 static void run_tree(long long k) {
+    struct reader rd;             // 64 KB input buffer, on the stack
+    struct writer out;            // 64 KB output buffer, on the stack
+    rd.pos = 0;
+    rd.end = 0;
+    rd.eof = 0;
+    out.len = 0;
+
     long long n;
-    struct node *list = read_nodes(&n);
+    struct node *list = read_nodes(&rd, &n);
     if (list == NULL) {
         printf("no guests: more pie for the cook\n");
         return;
@@ -407,18 +502,19 @@ static void run_tree(long long k) {
         }
 
         // every walk now stands on its guest: print them in leaving order
-        say(t0, &left);
+        say(&out, t0, &left);
         if (g > 1) {
-            say(t1, &left);
+            say(&out, t1, &left);
         }
         if (g > 2) {
-            say(t2, &left);
+            say(&out, t2, &left);
         }
         if (g > 3) {
-            say(t3, &left);
+            say(&out, t3, &left);
         }
     }
 
+    flush(&out);                  // write out what is still in the buffer
     free_tree(root);
 }
 
