@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 #define K_MAX 2000000000LL
-#define CUTOFF 50
+#define CUTOFF 30
 
 static int parse_k(const char *s, long long *k) {
     if (s[0] == '\0') {
@@ -41,7 +41,7 @@ struct node {
 };
 
 static struct guest *read_guests(long long *count) {
-    char line[128];
+    char line[256];
     struct guest *head = NULL;
     struct guest *tail = NULL;
     *count = 0;
@@ -76,7 +76,7 @@ static struct guest *read_guests(long long *count) {
 }
 
 static struct node *read_nodes(long long *count) {
-    char line[128];
+    char line[256];
     struct node *head = NULL;
     struct node *tail = NULL;
     *count = 0;
@@ -115,6 +115,14 @@ static struct node *take_seat(struct node *t, uint32_t r) {
         uint32_t lc = t->leftChild  ? t->leftChild->count  : 0;
         uint32_t rc = t->rightChild ? t->rightChild->count : 0;
         uint32_t self = t->count - lc - rc;
+        if (t->leftChild) {
+            __builtin_prefetch(t->leftChild->leftChild);
+            __builtin_prefetch(t->leftChild->rightChild);
+        }
+        if (t->rightChild) {
+            __builtin_prefetch(t->rightChild->leftChild);
+            __builtin_prefetch(t->rightChild->rightChild);
+        }
 
         t->count--;
 
