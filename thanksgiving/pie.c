@@ -1,11 +1,39 @@
+// pie.c - ECE 361 Thanksgiving contest: who gets the last slice of pie?
+//
+// The guests sit in a ring, in the order they appear in the input file.
+// Starting from the first guest, we count k guests around the ring; the
+// k-th guest leaves for the couch. Counting starts again from the guest
+// after them, and so on, until one guest is left: they get the last slice.
+// (This is the Josephus problem.)
+//
+// Two ways to seat the guests, chosen by k (see main at the bottom):
+//
+//   k <= CUTOFF: a singly linked circle (struct guest). The leanest choice:
+//       one pointer per guest. Each round walks (k - 1) % m guests, so it is
+//       fast for small k, but for large k it can walk the whole table for
+//       every single guest who leaves.
+//
+//   k > CUTOFF: a balanced binary tree (struct node) with the guests in
+//       seating order from left to right. Every node remembers how many
+//       guests are still seated in its LEFT subtree, so "the r-th guest
+//       still seated" is a walk of about 20 steps down from the root,
+//       whatever k is. To hide the time spent waiting on memory, 4 guests'
+//       walks go down the tree at the same time.
+//
+// CUTOFF = 16 is where time x memory crosses over on 1,000,000 guests:
+// below it the circle wins, above it the tree wins.
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
 
-#define K_MAX 2000000000LL
-#define CUTOFF 30
+#define K_MAX 2000000000LL   // the largest k the contest allows
+#define CUTOFF 16            // k <= CUTOFF: circle, k > CUTOFF: tree
 
+// Reads k from the command line: digits only, from 1 to K_MAX.
+// Returns 0 and stores k on success, -1 for anything else ("", "0", "-3",
+// "12abc", or a number too big), so main can print the usage line.
 static int parse_k(const char *s, long long *k) {
     if (s[0] == '\0') {
         return -1;
@@ -16,7 +44,7 @@ static int parse_k(const char *s, long long *k) {
             return -1;
         }
         value = value * 10 + (s[i] - '0');
-        if (value > K_MAX) {
+        if (value > K_MAX) {          // stop before value can overflow
             return -1;
         }
     }
@@ -28,43 +56,49 @@ static int parse_k(const char *s, long long *k) {
     return 0;
 }
 
+// ---------------------------------------------------------------------------
+// The circle (used when k <= CUTOFF)
+// ---------------------------------------------------------------------------
+
+// One guest in the circle. The name is stored inside the node itself (a
+// flexible array member), so each guest is exactly one malloc.
 struct guest {
-    struct guest *next;
+    struct guest *next;   // the guest sitting after me; the last guest points
+                          // back to the first, which closes the circle
     char name[];
 };
 
-struct node {
-    struct node *leftChild;
-    struct node *rightChild;
-    uint32_t count;
-    char name[];
-};
-
+// Reads one name per line into a circle, in seating order.
+// Returns the LAST guest (the one just before the first), or NULL if there
+// are no guests. *count gets the number of guests.
 static struct guest *read_guests(long long *count) {
-    char line[256];
+    char line[256];   // a name is at most 40 characters, and a UTF-8
+                      // character can take 4 bytes: 160 bytes + \r\n fits
     struct guest *head = NULL;
     struct guest *tail = NULL;
     *count = 0;
 
     while (fgets(line, sizeof line, stdin) != NULL) {
+        // strip the line ending: \n, or \r\n from a Windows editor
         size_t len = strlen(line);
         while (len > 0 && (line[len-1] == '\n' || line[len-1] == '\r')) {
             len--;
         }
-        if (len == 0) {
+        if (len == 0) {               // empty lines are skipped
             continue;
         }
+        // one malloc: the node plus room for the name and its '\0'
         struct guest *g = malloc(sizeof *g + len + 1);
         if (g == NULL) {
             return NULL;
         }
         memcpy(g->name, line, len);
         g->name[len] = '\0';
-        if (head == NULL) {
+        if (head == NULL) {           // first guest: a circle of one
             head = tail = g;
             g->next = g;
         }
-        else {
+        else {                        // append after tail, point back to head
             tail->next = g;
             g->next = head;
             tail = g;
@@ -75,6 +109,76 @@ static struct guest *read_guests(long long *count) {
     return tail;
 }
 
+// Plays the whole game on the circle.
+static void run_circle(long long k) {
+
+    long long n;
+    struct guest *last = read_guests(&n);
+
+    if (last == NULL) {
+        printf("no guests: more pie for the cook\n");
+        return;
+    }
+
+    // "before" is the guest just BEFORE the one we start counting from.
+    // A singly linked list can only unlink a node from the node before it,
+    // so we always stand one guest behind. At the start that is the last
+    // guest, because counting starts at the first.
+    struct guest *before = last;
+    long long m = n;                  // guests still seated
+
+    while (m > 1) {
+        // Counting k guests means moving k - 1 times. Every whole lap of m
+        // guests ends where it started, so % m skips all the full laps:
+        // with k = 2,000,000,000 this is the difference between hours and
+        // nothing.
+        long long steps = (k - 1) % m;
+
+        for (long long i = 0; i < steps; i ++) {
+            before = before->next;
+        }
+
+        // the guest after "before" leaves: unlink them and free them now
+        struct guest *leaving = before->next;
+        before->next = leaving->next;
+        printf("couch: %s\n", leaving->name);
+        free(leaving);
+        m--;
+        // "before" stays where it is: the next count starts at the guest
+        // after the one who just left, which is before->next again
+    }
+
+    printf("last slice: %s\n", before->name);
+    free(before);
+
+    return;
+}
+
+// ---------------------------------------------------------------------------
+// The tree (used when k > CUTOFF)
+// ---------------------------------------------------------------------------
+
+// One guest in the tree. Reading the tree from left to right (in-order)
+// gives the guests in seating order. Guests who leave stay in the tree
+// with seated = 0: removing nodes would mean rebalancing, and a node that
+// is still holding up the tree cannot be freed yet anyway. They are all
+// freed at the end.
+struct node {
+    struct node *leftChild;    // guests seated before me (in my subtree)
+    struct node *rightChild;   // guests seated after me (in my subtree)
+                               // while reading, rightChild is borrowed as
+                               // "next" to keep the guests in a plain list
+
+    uint32_t leftSeated;       // how many guests in my LEFT subtree are
+                               // still seated
+    unsigned char seated;      // 1 while my own guest is still at the table
+    char name[];
+};
+
+// Reads one name per line straight into tree nodes (one malloc per guest),
+// linked in seating order through rightChild as a plain list that ends in
+// NULL. build_tree turns that list into the tree. Returns the first guest,
+// or NULL if there are none. *count gets the number of guests.
 static struct node *read_nodes(long long *count) {
     char line[256];
     struct node *head = NULL;
@@ -95,8 +199,9 @@ static struct node *read_nodes(long long *count) {
         memcpy(nd->name, line, len);
         nd->name[len] = '\0';
         nd->leftChild = NULL;
-        nd->rightChild = NULL;
-        nd->count = 1;
+        nd->rightChild = NULL;        // the end of the list, for now
+        nd->leftSeated = 0;
+        nd->seated = 1;               // everyone starts at the table
         if (head == NULL) {
             head = tail = nd;
         }
@@ -110,36 +215,115 @@ static struct node *read_nodes(long long *count) {
     return head;
 }
 
-static struct node *take_seat(struct node *t, uint32_t r) {
-    while (1) {
-        uint32_t lc = t->leftChild  ? t->leftChild->count  : 0;
-        uint32_t rc = t->rightChild ? t->rightChild->count : 0;
-        uint32_t self = t->count - lc - rc;
-        if (t->leftChild) {
-            __builtin_prefetch(t->leftChild->leftChild);
-            __builtin_prefetch(t->leftChild->rightChild);
-        }
-        if (t->rightChild) {
-            __builtin_prefetch(t->rightChild->leftChild);
-            __builtin_prefetch(t->rightChild->rightChild);
-        }
-
-        t->count--;
-
-        if (r < lc) {
-            t = t->leftChild;
-        }
-        else if (r < lc + self) {
-            return t;
-        }
-        else {
-            r -= lc + self;
-            t = t->rightChild;
-        }
-
+// Turns the next n guests of the list at *cursor into a balanced tree and
+// returns its root. It builds in seating order: first the left half, then
+// the middle guest as the root, then the right half, taking each guest off
+// the front of the list as it goes. Every guest is visited once: O(n), no
+// extra mallocs. The tree is about log2(n) deep: 20 levels for 1,000,000.
+static struct node *build_tree(struct node **cursor, long long n) {
+    if (n == 0) {
+        return NULL;
     }
+
+    struct node *left = build_tree(cursor, n / 2);   // the first n/2 guests
+    struct node *root = *cursor;                     // the next guest
+    *cursor = root->rightChild;    // move along the list BEFORE rightChild
+                                   // is overwritten on the next line
+    root->leftChild = left;
+    root->rightChild = build_tree(cursor, n - n / 2 - 1);   // the rest
+    root->seated = 1;
+    root->leftSeated = n / 2;      // everyone on the left is still seated
+
+    return root;
 }
 
+// Moves one walk down ONE level of the tree.
+//   *t: the node this walk is standing on
+//   *r: which guest the walk is looking for, counted from 0 among the
+//       guests still seated in *t's subtree
+// Returns 0 when *t is the guest who leaves (and marks them gone).
+// Returns 1 after moving *t one level down (*r is updated to count inside
+// the new, smaller subtree).
+// It only ever reads the node it is standing on, so each level costs one
+// trip to memory.
+static int step(struct node **t, uint32_t *r) {
+    struct node *x = *t;
+    uint32_t ls = x->leftSeated;
+    uint32_t se = x->seated;
+
+    // Inside x's subtree the seated guests, in order, are: the ls guests on
+    // the left (numbers 0 .. ls-1), then x itself if seated (number ls),
+    // then the guests on the right.
+    if (*r == ls && se == 1) {
+        x->seated = 0;                // found: this guest goes to the couch
+        return 0;
+    }
+
+    if (*r < ls) {
+        // the guest is on my left, and they are about to leave:
+        // one fewer guest seated on my left
+        x->leftSeated = ls - 1;
+        x = x->leftChild;
+    }
+    else {
+        // the guest is on my right: skip my whole left side and me, and
+        // count from 0 again inside the right subtree. Nothing to update
+        // here, because this node only keeps a count of its LEFT side.
+        *r -= ls + se;
+        x = x->rightChild;
+    }
+
+    // We don't know yet which way the walk will go from x, so ask the CPU
+    // to start loading both of x's children now. By the time this walk's
+    // next step runs, the one it needs is (hopefully) already in the cache.
+    // Prefetching a NULL child is harmless: a prefetch is only a hint.
+    __builtin_prefetch(x->leftChild);
+    __builtin_prefetch(x->rightChild);
+
+    *t = x;
+    return 1;
+}
+
+// Works out the rank of the next guest to leave, counted from 0 among the
+// guests still seated, the same way the circle does.
+//   *pos: the rank of the previous guest who left (starts at 0)
+//   *m:   how many guests are still seated
+// After a guest leaves at rank pos, the guest after them slides into rank
+// pos, so counting k guests from there lands on pos + k - 1, and % m skips
+// the whole laps. This only uses pos, m and k, and never looks at the tree,
+// which is why run_tree can work out 4 ranks before any walk has started.
+static uint32_t next_rank(long long *pos, long long *m, long long k) {
+    if (*m > 1) {
+        *pos = (*pos + k - 1) % *m;
+        (*m)--;
+    }
+    else {
+        *pos = 0;     // one guest left: the last slice is rank 0
+    }
+    return (uint32_t)*pos;
+}
+
+// Prints one guest in leaving order.
+//   *left: how many guests have not been printed yet
+// The very last guest printed gets the last slice; everyone else the couch.
+// fputs is a bit faster than printf, which has to read the "%s" format
+// every time.
+static void say(struct node *g, long long *left) {
+    (*left)--;
+    const char *prefix;
+    if (*left == 0) {
+        prefix = "last slice: ";
+    }
+    else {
+        prefix = "couch: ";
+    }
+    fputs(prefix, stdout);
+    fputs(g->name, stdout);
+    fputc('\n', stdout);
+}
+
+// Frees every node, children first. Post-order matters: after free(t) we
+// could no longer read t->leftChild and t->rightChild to find the rest.
 static void free_tree(struct node *t) {
     if (t == NULL) {
         return;
@@ -149,53 +333,24 @@ static void free_tree(struct node *t) {
     free(t);
 }
 
-static struct node *build_tree(struct node **cursor, long long n) {
-    if (n == 0) {
-        return NULL;
-    }
-
-    struct node *left = build_tree(cursor, n / 2);
-    struct node *root = *cursor;
-    *cursor = root->rightChild;
-    root->leftChild = left;
-    root->rightChild = build_tree(cursor, n - n / 2 - 1);
-    root->count = n;
-    return root;
-}
-
-static void run_circle(long long k) {
-
-    long long n;
-    struct guest *last = read_guests(&n);
-
-    if (last == NULL) {
-        printf("no guests: more pie for the cook\n");
-        return;
-    }
-
-    struct guest *before = last;
-    long long m = n;
-
-    while (m > 1) {
-        long long steps = (k - 1) % m;
-
-        for (long long i = 0; i < steps; i ++) {
-            before = before->next;
-        }
-
-        struct guest *leaving = before->next;
-        before->next = leaving->next;
-        printf("couch: %s\n", leaving->name);
-        free(leaving);
-        m--;
-    }
-
-    printf("last slice: %s\n", before->name);
-    free(before);
-
-    return;
-}
-
+// Plays the whole game on the tree, 4 guests at a time.
+//
+// Why 4 at a time? One walk is about 20 levels, and the deep levels are
+// usually not in the cache, so the CPU spends most of a walk waiting for
+// memory, one level after another. 4 independent walks can wait at the
+// same time, so the waits overlap instead of adding up.
+//
+// Why is that still correct? Walk 1 is looking for its guest in the table
+// AFTER walk 0's guest has left. Every walk moves exactly one level per
+// round, so all 4 are always at the same depth, and in each round they
+// step in age order: w0, then w1, then w2, then w3. So whenever two walks
+// pass through the same node, the older one updates leftSeated / seated
+// first, and the younger one sees the table as if the older guest had
+// already gone.
+//
+// Why print at the end of the round? A younger walk can find its guest
+// higher up the tree and finish first, but the output has to be in
+// leaving order: t0, t1, t2, t3.
 static void run_tree(long long k) {
     long long n;
     struct node *list = read_nodes(&n);
@@ -204,12 +359,65 @@ static void run_tree(long long k) {
         return;
     }
     struct node *root = build_tree(&list, n);
-    long long pos = 0;
-    for (long long m = n; m > 1; m --) {
-        pos = (pos + k - 1) % m;
-        printf("couch: %s\n", take_seat(root, (uint32_t)pos)->name);
+    long long pos = 0;   // rank of the last guest who left (see next_rank)
+    long long m = n;     // guests still seated (see next_rank)
+    long long left = n;  // guests not printed yet (see say)
+    while (left > 0) {
+        long long g = left < 4 ? left : 4;   // guests this round: 4, except
+                                             // at the very end
+
+        // 4 walks, all starting at the root. t = where the walk is,
+        // r = which seated guest it is looking for, w = 1 while it is
+        // still walking. Named variables instead of an array, because the
+        // rules allow no array that holds the guests.
+        struct node *t0 = root, *t1 = root, *t2 = root, *t3 = root;
+        uint32_t r0 = 0, r1 = 0, r2 = 0, r3 = 0;
+        int w0 = 0, w1 = 0, w2 = 0, w3 = 0;
+
+        // the next g ranks, in leaving order (no tree needed for this)
+        r0 = next_rank(&pos, &m, k);
+        w0 = 1;
+        if (g > 1) {
+            r1 = next_rank(&pos, &m, k);
+            w1 = 1;
+        }
+        if (g > 2) {
+            r2 = next_rank(&pos, &m, k);
+            w2 = 1;
+        }
+        if (g > 3) {
+            r3 = next_rank(&pos, &m, k);
+            w3 = 1;
+        }
+
+        // one level per walk per round, oldest walk first (see above)
+        while (w0 || w1 || w2 || w3) {
+            if (w0) {
+                w0 = step(&t0, &r0);
+            }
+            if (w1) {
+                w1 = step(&t1, &r1);
+            }
+            if (w2) {
+                w2 = step(&t2, &r2);
+            }
+            if (w3) {
+                w3 = step(&t3, &r3);
+            }
+        }
+
+        // every walk now stands on its guest: print them in leaving order
+        say(t0, &left);
+        if (g > 1) {
+            say(t1, &left);
+        }
+        if (g > 2) {
+            say(t2, &left);
+        }
+        if (g > 3) {
+            say(t3, &left);
+        }
     }
-    printf("last slice: %s\n", take_seat(root, 0)->name);
 
     free_tree(root);
 }
@@ -222,10 +430,10 @@ int main(int argc, char *argv[]) {
         return 1;
     }
     if (k <= CUTOFF) {
-        run_circle(k);
+        run_circle(k);    // small k: short walks, least memory
     }
     else {
-        run_tree(k);
+        run_tree(k);      // large k: about 20 steps per guest, any k
     }
     return 0;
 }
