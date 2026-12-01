@@ -2,8 +2,8 @@
  * store_walk hands us every record, we keep the ones in the window, then
  * sort what we kept by timestamp.
  *
- * Skeleton by Claude (the ctx struct, the signatures, the TODO steps);
- * the bodies are yours. Delete the (void) lines and placeholder returns. */
+ * Skeleton by Claude (the ctx struct, the signatures, the steps); the
+ * bodies are mine. */
 
 #include "report.h"
 #include "clock.h"      /* clock_format, CLOCK_BUF_SIZE */

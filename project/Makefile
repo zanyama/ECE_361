@@ -68,7 +68,20 @@ tests/test_report: tests/test_report.o report.o store.o clock.o fsm.o
 test: pump tests/test_sensor tests/test_store tests/test_fsm tests/test_status tests/test_clock tests/test_aux tests/test_report
 	sh tests/run_all.sh
 
+# make asan: rebuild everything with AddressSanitizer + UndefinedBehaviorSanitizer,
+# run make test, and fail if a sanitizer reported anything (added by Claude)
+ASAN_FLAGS = -g -fsanitize=address,undefined -fno-sanitize-recover=all
+
+asan:
+	$(MAKE) clean
+	-$(MAKE) test CFLAGS="$(CFLAGS) $(ASAN_FLAGS)" > asan.log 2>&1
+	$(MAKE) clean
+	@grep 'make test:' asan.log
+	@! grep -E 'ERROR: |runtime error' asan.log
+	@grep -q ' 0 failed' asan.log
+	@echo "asan: clean (full output in asan.log)"
+
 clean:
 	rm -f *.o tests/*.o pump tests/test_sensor tests/test_store tests/test_fsm tests/test_status tests/test_clock tests/test_aux tests/test_report
 
-.PHONY: test clean
+.PHONY: test clean asan

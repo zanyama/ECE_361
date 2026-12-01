@@ -5,7 +5,8 @@
 #include "store.h"
 
 #define STORE_MAX   2       /* stores that can exist at the same time */
-#define STORE_CAP   1024    /* records one store can hold */
+#define STORE_CAP   1024    /* records one store can hold; REPORT_MAX in
+                                   report.h must be at least this */
 
 
 struct node {

@@ -23,3 +23,4 @@ hw06/tests/test_hw06
 hw09/tests/test_ht
 /BinarySearchTree.c
 thanksgiving/pie
+project/asan.log

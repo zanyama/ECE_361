@@ -2,9 +2,8 @@
  * that starts with room for AUX_START and doubles with realloc when full.
  * It is kept sorted on every add, so binary search always works.
  *
- * SKELETON (Claude): the struct, the signatures and the TODO steps are given.
- * You write each body. Delete the (void) lines and the placeholder returns as
- * you fill them in; they are only there so the file compiles with no warnings. */
+ * Skeleton by Claude (the struct, the signatures, the steps); the bodies
+ * are mine. */
 
 #include <stdlib.h>
 #include "aux.h"
@@ -46,7 +45,7 @@ aux_t *aux_create(void) {
         return NULL;
     }
 
-    /* room for AUX_START ints */
+    /* room for AUX_START floats */
     a->data = malloc(AUX_START * sizeof *a->data);
 
     /* the struct worked but the array didn't: give the struct back so nothing leaks */
@@ -55,7 +54,7 @@ aux_t *aux_create(void) {
         return NULL;
     }
 
-    /* stack is empty, with room for AUX_START */
+    /* empty, with room for AUX_START */
     a->count = 0;
     a->capacity = AUX_START;
 

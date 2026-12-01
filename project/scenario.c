@@ -1,6 +1,7 @@
-/* copied from HW06 */
+/* copied from HW06; the nan/inf check is by Claude (11-30) */
 #include "scenario.h"
 #include <stdio.h>
+#include <math.h>     /* isfinite */
 
 // index of the line in effect, at this tick
 int scenario_at(const scenario_t *scenario, int tick) {
@@ -71,6 +72,13 @@ int scenario_load(const char *file, scenario_t *scenario) {
 
             // not enough fields: bad line, stop
             if (n != 4) {
+                result = line_num;
+                break;
+            }
+
+            // temp or rh is not a real number ("nan", "inf"): bad line, stop.
+            // %f accepts them, and the sensor would read nan as -50.0 C (cool)
+            if (!isfinite(temp) || !isfinite(rh)) {
                 result = line_num;
                 break;
             }

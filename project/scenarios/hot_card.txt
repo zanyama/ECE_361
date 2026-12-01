@@ -1,0 +1,18 @@
+# hot_card.txt: a card swiped while it is ALREADY too hot (written by Claude)
+# TEMP_HIGH fires only when the temperature crosses 45.0 C, so it never
+# comes here; run_events sends it right after the card, and the sale goes
+# straight to PAUSED (red), the same as TEMP_HIGH while AUTHORIZED (SPEC).
+# The 60-tick timeout doesn't count while hot, so waiting 70 ticks hot does
+# not end the sale. Once it cools, a NEW squeeze pumps.
+start 1791273600                # 2026-10-06 08:00:00 UTC
+# tick  temp   rh    switches
+0       48.0   60.0  0x0      # too hot from the start: vapor bit on, still IDLE
+2       48.0   60.0  0x1      # CARD while hot: AUTHORIZED then TEMP_HIGH -> PAUSED
+3       48.0   60.0  0x0
+5       48.0   60.0  0x2      # squeeze while hot: ignored, PAUSED
+6       48.0   60.0  0x0      # let go
+75      41.0   58.0  0x0      # 70 ticks hot later, no timeout; 41.0: TEMP_OK, still PAUSED
+77      41.0   58.0  0x2      # a new squeeze: PUMPING
+81      41.0   58.0  0x4      # HANG_UP (trigger let go): COMPLETE, 2.0 L
+82      41.0   58.0  0x0
+88      41.0   58.0  0x0      # IDLE from tick 86

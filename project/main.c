@@ -4,9 +4,11 @@
  * trace line. With --report t0 t1, prints only the report at the end.
  *
  * Skeleton by Claude: the includes, the constants, pump_t, the signatures,
- * main()'s setup and teardown, and the TODO steps. The bodies marked TODO are
- * yours. The loop body ports your HW6 main loop. Delete the (void) lines and
- * placeholder returns as you fill them in. */
+ * main()'s setup and teardown. The function bodies and the loop are mine;
+ * the loop ports my HW6 main loop. Claude also wrote the timer fix in
+ * run_events, and the 11-30 hardening: parse_time, exit_code (every failure
+ * in the loop stops it and still frees the store and aux), and the checks on
+ * store_insert, aux_add and the two register writes. */
 
 #include <stdio.h>
 #include <stdlib.h>     /* strtoll */
@@ -59,6 +61,18 @@ static int failed(int rc, const char *what) {
         return 1;
     }
     return 0;
+}
+
+/* reads a whole decimal number from text into *t. Returns 1 if it worked;
+   0 if the text is empty or has anything after the number (e.g. "12x", "abc") */
+static int parse_time(const char *text, time_t *t) {
+    char *end;
+    long long v = strtoll(text, &end, 10);
+    if (end == text || *end != '\0') {
+        return 0;
+    }
+    *t = (time_t)v;
+    return 1;
 }
 
 /* the RGB LED value for a state: the colors in SPEC.md */
@@ -144,6 +158,12 @@ static void run_events(pump_t *p, uint32_t pressed, uint32_t released, float tem
     if (released & SW_TRIGGER) {
         step(p, EVENT_TRIGGER_OFF);
     }
+    /* a card swiped while it was already too hot: TEMP_HIGH only fires when
+       the temperature crosses 45.0 C, so it never came. Send it now, so the
+       sale waits in PAUSED (red) like any other hot sale (fix by Claude) */
+    if (p->too_hot && p->state == STATE_AUTHORIZED) {
+        step(p, EVENT_TEMP_HIGH);
+    }
     if (p->state == STATE_PUMPING) {
         p->liters += LITERS_PER_TICK;
         if (p->liters >= LITER_LIMIT) {
@@ -185,9 +205,9 @@ int main(int argc, char *argv[]) {
         return 1;
     }
     time_t t0 = 0, t1 = 0;
-    if (report_mode) {
-        t0 = (time_t)strtoll(argv[3], NULL, 10);
-        t1 = (time_t)strtoll(argv[4], NULL, 10);
+    if (report_mode && (!parse_time(argv[3], &t0) || !parse_time(argv[4], &t1))) {
+        fprintf(stderr, "--report needs two Unix timestamps, e.g. --report 1791273600 1791273660\n");
+        return 1;
     }
 
     /* static: the scenario struct is about 16 KB */
@@ -222,10 +242,16 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-    pump_t p = { STATE_IDLE, 0, 0, 0, 0.0f, 0, 0 };
+    pump_t p = {
+        .state = STATE_IDLE, .pump_on = 0, .auth_on = 0, .too_hot = 0,
+        .liters = 0.0f, .idle_ticks = 0, .done_ticks = 0
+    };
     uint32_t before = 0;            /* last tick's switches */
     int last = scen.lines[scen.num_lines - 1].tick;
+    int exit_code = 0;              /* 1 once anything in the loop fails */
 
+    /* a failure sets exit_code and breaks, so the store and aux are
+       still freed at the end */
     for (int t = 0; t <= last; t++) {
         const scenario_line_t *line = &scen.lines[scenario_at(&scen, t)];
         _iom361_set_sensor1(line->temp_c, line->rh_pct);
@@ -234,14 +260,16 @@ int main(int argc, char *argv[]) {
         //the reading:
         reading_t r;
         r.timestamp = clock_stamp(scen.start, t);
-        if (failed(sensor_read(base, &r.temp_c, &r.rh_pct), "sensor read")){
-            return 1;
+        if (failed(sensor_read(base, &r.temp_c, &r.rh_pct), "sensor read")) {
+            exit_code = 1;
+            break;
         }
 
         // the switches:
         uint32_t switches = iom361_readReg(base, SWITCHES_REG, &io_rc);
         if (failed(io_rc, "switch read")) {
-            return 1;
+            exit_code = 1;
+            break;
         }
         uint32_t pressed  = panel_pressed(switches, before);
         uint32_t released = panel_released(switches, before);
@@ -251,12 +279,24 @@ int main(int argc, char *argv[]) {
         //the outputs:
         uint32_t status = make_status(&p);
         iom361_writeReg(base, LEDS_REG, status & 0x3, &io_rc);
+        if (failed(io_rc, "LED write")) {
+            exit_code = 1;
+            break;
+        }
         iom361_writeReg(base, RGB_LED_REG, rgb_for(p.state), &io_rc);
+        if (failed(io_rc, "RGB write")) {
+            exit_code = 1;
+            break;
+        }
 
-        // the record:
+        // the record: a full store (or no memory for aux) stops the run,
+        // instead of losing readings without saying so
         record_t rec = { r, p.state, status };
-        store_insert(store, &rec);
-        aux_add(aux, r.rh_pct);
+        if (failed(store_insert(store, &rec), "store insert (store full?)") ||
+            failed(aux_add(aux, r.rh_pct), "aux add")) {
+            exit_code = 1;
+            break;
+        }
 
         // the trace (not in report mode):
         if (!report_mode) {
@@ -267,16 +307,17 @@ int main(int argc, char *argv[]) {
         }
     }
 
-    if (report_mode) {
+    /* a run that stopped early prints no report or summary: it would look
+       complete but be missing readings */
+    if (exit_code == 0 && report_mode) {
         report_print(store, t0, t1, stdout);
     }
-
-    else {
+    else if (exit_code == 0) {
         printf("readings above %.0f %%RH: %zu of %zu\n", RH_QUESTION,
                aux_count_above(aux, RH_QUESTION), aux_count(aux));
     }
 
     store_destroy(store);
     aux_destroy(aux);
-    return 0;
+    return exit_code;
 }
