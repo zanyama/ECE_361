@@ -188,10 +188,25 @@ static void test_one_node_per_key(void) {
     float keys[] = { 50.0f, 40.0f, 60.0f };
     for (int i = 0; i < 90; i++) {
         r = make(keys[i % 3] + 0.5f);
+        r.reading.timestamp = i;
         store_insert(s, &r);
     }
     check_int("per key: 3 keys x 30, height 2",    store_height(s), 2);
     check_int("per key: find 40 gives 30",         store_find(s, 40, NULL, NULL), 30);
+
+    /* each key's records come back oldest first, in find and in walk */
+    stamps_t got = { {0}, 0 };
+    store_find(s, 40, remember_stamp, &got);
+    int ok = got.n == 30;
+    for (int i = 0; i < got.n; i++) if (got.t[i] != 1 + 3 * i) ok = 0;
+    check_int("per key: find 40 in insert order",  ok, 1);
+    got.n = 0;
+    store_walk(s, remember_stamp, &got);
+    ok = got.n == 90;   /* 40s: 1,4,..  then 50s: 0,3,..  then 60s: 2,5,.. */
+    for (int i = 0; i < 30 && ok; i++) {
+        if (got.t[i] != 1 + 3 * i || got.t[30 + i] != 3 * i || got.t[60 + i] != 2 + 3 * i) ok = 0;
+    }
+    check_int("per key: walk in key, then insert order", ok, 1);
     check_int("per key: find 45 gives 0",          store_find(s, 45, NULL, NULL), 0);
     store_destroy(s);
 }

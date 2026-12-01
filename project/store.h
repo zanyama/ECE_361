@@ -26,7 +26,9 @@ record_compare: orders two records by humidity, in whole percent
                 (45.2 and 45.7 are the same)
 
     Takes:   two records
-    Returns: negative, 0, or positive, like strcmp
+    Returns: negative, 0, or positive, like strcmp. 0 whenever the keys
+             are equal (no tie-break): the tree keeps one node per key, and
+             store_find compares keys the same way.
     Assumes: a and b are not NULL
 */
 int record_compare(const record_t *a, const record_t *b);

@@ -58,7 +58,8 @@ int record_compare(const record_t *a, const record_t *b) {
     int ka = record_key(a);
     int kb = record_key(b);
 
-    return ka - kb;
+    // -1, 0 or 1; subtracting could overflow on a huge key
+    return (ka > kb) - (ka < kb);
 }
 
 store_t *store_create(void) {
@@ -119,7 +120,11 @@ int store_insert(store_t *s, const record_t *r) {
     else {
         struct node *current = s->root;
         while (1) {
-            if (key < current->key) {
+            // record_compare decides the order (ASSIGNMENT: one comparison
+            // function). Every node already holds at least one record, so
+            // its first record stands for its key.
+            int cmp = record_compare(r, &current->first->record);
+            if (cmp < 0) {
                 if (current->leftChild == NULL) {
                     current->leftChild = new_node(s, key);
                     nd = current->leftChild;
@@ -127,7 +132,7 @@ int store_insert(store_t *s, const record_t *r) {
                 }
                 current = current->leftChild;
             }
-            else if (key > current->key) {
+            else if (cmp > 0) {
                 if (current->rightChild == NULL) {
                     current->rightChild = new_node(s, key);
                     nd = current->rightChild;

@@ -87,22 +87,11 @@ Any other (state, event) pair: same state, action NONE.
 - Unexpected input: <!-- TODO (you): what happens to a switch that changes in
   a state where it means nothing? (scenario unexpected.txt tests this) -->
 
-- Card swiped while already too hot: <!-- TODO (you): answer each:
-  - why TEMP_HIGH never fires on its own here (hint: when does it fire?)
-  - what run_events does instead, and which state the sale ends up in
-  - why that state and not AUTHORIZED (hint: your "TEMP_HIGH while
-    AUTHORIZED" decision above, and what the customer sees)
-  - does the 60-tick timer run while it is hot? what happens once it cools?
-  (scenario hot_card.txt tests this) -->
+- Card swiped while already too hot: <!-- TODO (you): what happens, and
+  why? (scenario hot_card.txt tests this) -->
 
-- Trigger held across a hang-up or into a new sale: <!-- TODO (you): answer each:
-  - what makes TRIGGER_ON fire: the trigger being held, or it changing? (panel_pressed)
-  - HANG_UP with the trigger still held during PUMPING: which state, which action?
-  - letting go of the trigger in COMPLETE: what happens?
-  - trigger already held when the next card is swiped: does it pump? what
-    does the customer have to do?
-  - why no separate "reset" state is needed
-  (scenario unexpected.txt, ticks 34-36 and 40-45, tests this) -->
+- Trigger held across a hang-up or into a new sale: <!-- TODO (you): what
+  happens, and why? (scenario unexpected.txt, ticks 34-36 and 40-45, tests this) -->
 
 ## Where the event code lives
 <!-- TODO (you): which function turns a reading + the switch register into
@@ -115,23 +104,15 @@ and the `uint32_t` status word. Key: humidity rounded down to a whole
 percent.
 
 ### The tree
-<!-- TODO (you): one node per KEY, not per record. Where the nodes and
-     entries come from (two arrays in struct store, no malloc: why?), what
-     makes a key go left or right, and the most records (1024) and what
-     happens on the 1025th (store_insert -1, main stops the run). -->
+<!-- TODO (you): how is the tree built? Where do nodes come from, and why no
+     malloc? What decides left or right? What is the most it can hold, and
+     what happens after that? -->
 
 ### Duplicate keys
-<!-- TODO (you): which of the three options (count / list / tie-break)?
-     -> a list in each node. Answer:
-     - where a new record with an existing key goes (end of that node's list)
-       and what order that keeps (insert = time order)
-     - how find returns all of them (one node, walk its list)
-     - why not a count (hint: what does the report need from every record?)
-     - why this beats the first version (one node per record, equal keys
-       right): steady humidity made a branch 1024 deep; now it is height 1.
-     - the weakness left: keys that only rise still make a chain, but at
-       most 101 deep (only 101 keys); balancing would fix that, and why you
-       didn't (rotations, exam, little gain at this size). -->
+<!-- TODO (you): which of the three options (count / list / tie-break) did
+     you pick, and why? Where does a new record with an existing key go, and
+     what order does that keep? How does find return all of them? What is the
+     weakness left, and why didn't you fix it? -->
 
 ## The aux array
 <!-- TODO (you): what aux stores, its starting capacity and how it grows. -->
