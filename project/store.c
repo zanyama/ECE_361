@@ -1,4 +1,16 @@
-/* store.c: see store.h for each function's contract */
+/* store.c: see store.h for each function's contract
+ *
+ * One tree node per KEY (humidity in whole percent), not per record. Each
+ * node holds a linked list of every record with that key, oldest first.
+ * Steady humidity just makes one node's list longer, so the tree no longer
+ * turns into one long branch: its height depends only on how many
+ * different keys came in (at most 101, for 0..100 %RH).
+ *
+ * No malloc: the records and the nodes both come from arrays inside
+ * struct store, handed out in order.
+ *
+ * The first tree (one node per record, equal keys going right) was mine;
+ * this list-per-node version was written by Claude on 12-01, on request. */
 
 #include <stddef.h>     /* NULL */
 #include <math.h>       /* floor */
@@ -6,20 +18,30 @@
 
 #define STORE_MAX   2       /* stores that can exist at the same time */
 #define STORE_CAP   1024    /* records one store can hold; REPORT_MAX in
-                                   report.h must be at least this */
+                               report.h must be at least this */
 
-
-struct node {
+/* one record, and the next record with the same key (NULL at the end) */
+struct entry {
     record_t record;
+    struct entry *next;
+};
+
+/* one key: every record with that key, as a list from first to last */
+struct node {
+    int key;
+    struct entry *first;    /* oldest record with this key */
+    struct entry *last;     /* newest: new records go after it */
     struct node *leftChild;
     struct node *rightChild;
 };
 
 /* the only place struct store is completed: callers never see this */
 struct store {
-    struct node nodes[STORE_CAP];
-    int n;                          /* records in use: nodes[0..n-1] */
-    int in_use;                     /* 1 if handed out, 0 if free */
+    struct entry entries[STORE_CAP];  /* one per record */
+    struct node  nodes[STORE_CAP];    /* one per key; never more keys than records */
+    int n;                            /* records in use: entries[0..n-1] */
+    int n_nodes;                      /* keys in use:    nodes[0..n_nodes-1] */
+    int in_use;                       /* 1 if handed out, 0 if free */
     struct node *root;
 };
 
@@ -44,6 +66,7 @@ store_t *store_create(void) {
         if (!pool[i].in_use) {
             pool[i].in_use = 1;
             pool[i].n = 0;
+            pool[i].n_nodes = 0;
             pool[i].root = NULL;
             return &pool[i];
         }
@@ -58,7 +81,20 @@ void store_destroy(store_t *s) {
 
     s->in_use = 0;
     s->n = 0;
+    s->n_nodes = 0;
     s->root = NULL;
+}
+
+/* takes the next free node from the pool for this key, with an empty list */
+static struct node *new_node(store_t *s, int key) {
+    struct node *nd = &s->nodes[s->n_nodes];
+    s->n_nodes++;
+    nd->key = key;
+    nd->first = NULL;
+    nd->last = NULL;
+    nd->leftChild = NULL;
+    nd->rightChild = NULL;
+    return nd;
 }
 
 int store_insert(store_t *s, const record_t *r) {
@@ -66,42 +102,57 @@ int store_insert(store_t *s, const record_t *r) {
         return -1;
     }
 
-    struct node *newNode = &s->nodes[s->n];
-    newNode->record = *r;
-    newNode->leftChild  = NULL;
-    newNode->rightChild = NULL;
+    // 1: the record goes into the next free entry
+    struct entry *e = &s->entries[s->n];
+    e->record = *r;
+    e->next = NULL;
+    s->n++;
+
+    // 2: find the node for this key, or add one where the search ends
+    int key = record_key(r);
+    struct node *nd;
 
     if (s->root == NULL) {
-        s->root = newNode;
-        s->n++;
-        return 0;
+        nd = new_node(s, key);
+        s->root = nd;
     }
-
-    struct node *current = s->root;
-    struct node *parent;
-
-    while(1) {
-        parent = current; // remember where we came from
-
-        /* smaller, go left: */
-        if (record_compare(r, &parent->record) < 0) {
-            current = current->leftChild;
-            if (current == NULL) {
-                parent->leftChild = newNode;
-                s->n++;
-                return 0;
+    else {
+        struct node *current = s->root;
+        while (1) {
+            if (key < current->key) {
+                if (current->leftChild == NULL) {
+                    current->leftChild = new_node(s, key);
+                    nd = current->leftChild;
+                    break;
+                }
+                current = current->leftChild;
+            }
+            else if (key > current->key) {
+                if (current->rightChild == NULL) {
+                    current->rightChild = new_node(s, key);
+                    nd = current->rightChild;
+                    break;
+                }
+                current = current->rightChild;
+            }
+            else {
+                nd = current;   // this key is already in the tree
+                break;
             }
         }
-        /* greater than or equal, go right */
-        else {
-            current = current->rightChild;
-            if (current == NULL) {
-                parent->rightChild = newNode;
-                s->n++;
-                return 0;
-            }
-        }
     }
+
+    // 3: add the record at the END of that key's list, so the list stays
+    //    oldest first (insert order)
+    if (nd->first == NULL) {
+        nd->first = e;
+    }
+    else {
+        nd->last->next = e;
+    }
+    nd->last = e;
+
+    return 0;
 }
 
 int store_count(const store_t *s) {
@@ -112,40 +163,48 @@ int store_count(const store_t *s) {
     return s->n;
 }
 
+/* calls visit on every record in one node's list, oldest first;
+   returns how many there were */
+static int visit_list(const struct node *nd, store_visit_t visit, void *ctx) {
+    int count = 0;
+    for (const struct entry *e = nd->first; e != NULL; e = e->next) {
+        if (visit != NULL) {
+            visit(&e->record, ctx);
+        }
+        count++;
+    }
+    return count;
+}
 
 int store_find(const store_t *s, int key, store_visit_t visit, void *ctx) {
     if (s == NULL) {
         return 0;
     }
-    int found = 0;
-    struct node *current = s->root;
+
+    // a normal BST search: each key is in at most one node
+    const struct node *current = s->root;
     while (current != NULL) {
-        int k = record_key(&current->record);
-        if (key < k) {
+        if (key < current->key) {
             current = current->leftChild;
         }
-        else if (key > k) {
+        else if (key > current->key) {
             current = current->rightChild;
         }
         else {
-            found ++;
-            if (visit != NULL) {
-                visit(&current->record, ctx);
-            }
-            current = current->rightChild;
+            return visit_list(current, visit, ctx);
         }
     }
-    return found;
+    return 0;   // not in the tree
 }
-static void walk_node(const struct node *n, store_visit_t visit, void *ctx) {
-    if (n == NULL) {
+
+static void walk_node(const struct node *nd, store_visit_t visit, void *ctx) {
+    if (nd == NULL) {
         return;
     }
-    // walk left
-    walk_node(n->leftChild, visit, ctx);
-    visit(&n->record, ctx);
-    // walk right
-    walk_node(n->rightChild, visit, ctx);
+    // smaller keys, then this key's records, then larger keys
+    walk_node(nd->leftChild, visit, ctx);
+    visit_list(nd, visit, ctx);
+    walk_node(nd->rightChild, visit, ctx);
 }
 
 void store_walk(const store_t *s, store_visit_t visit, void *ctx) {
@@ -156,12 +215,12 @@ void store_walk(const store_t *s, store_visit_t visit, void *ctx) {
     walk_node(s->root, visit, ctx);
 }
 
-static int node_height(const struct node *n) {
-    if (n == NULL) {
+static int node_height(const struct node *nd) {
+    if (nd == NULL) {
         return 0;
     }
-    int left = node_height(n->leftChild);
-    int right = node_height(n->rightChild);
+    int left = node_height(nd->leftChild);
+    int right = node_height(nd->rightChild);
     int longer;
     if (left > right) {
         longer = left;

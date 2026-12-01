@@ -167,6 +167,35 @@ static void test_height(void) {
     store_destroy(s);
 }
 
+/* one node per key (12-01, written by Claude): steady humidity no longer
+ * makes a long branch, and a full store says so */
+static void test_one_node_per_key(void) {
+    store_t *s = store_create();
+    record_t r = make(63.4f);
+    for (int i = 0; i < 1024; i++) {
+        r.reading.timestamp = i;
+        store_insert(s, &r);
+    }
+    check_int("per key: 1024 same key, height 1",  store_height(s), 1);
+    check_int("per key: 1024 same key, count",     store_count(s), 1024);
+    check_int("per key: find gives all 1024",      store_find(s, 63, NULL, NULL), 1024);
+    check_int("per key: 1025th insert is -1",      store_insert(s, &r), -1);
+    check_int("per key: count stays 1024",         store_count(s), 1024);
+    store_destroy(s);
+
+    /* 3 keys, 30 records each, interleaved: 3 nodes, middle key first */
+    s = store_create();
+    float keys[] = { 50.0f, 40.0f, 60.0f };
+    for (int i = 0; i < 90; i++) {
+        r = make(keys[i % 3] + 0.5f);
+        store_insert(s, &r);
+    }
+    check_int("per key: 3 keys x 30, height 2",    store_height(s), 2);
+    check_int("per key: find 40 gives 30",         store_find(s, 40, NULL, NULL), 30);
+    check_int("per key: find 45 gives 0",          store_find(s, 45, NULL, NULL), 0);
+    store_destroy(s);
+}
+
 /* duplicates: find and walk hand back same-key records in insert order.
  * The timestamp records the order they went in. */
 static void test_dup_order(void) {
@@ -232,6 +261,7 @@ int main(void) {
     test_find();
     test_walk();
     test_height();
+    test_one_node_per_key();
     test_dup_order();
 
     printf("\n%d of %d tests passed\n", total - failures, total);

@@ -7,8 +7,8 @@
 
 /*
  * store: keeps a record of every reading, ordered by relative humidity
- * quantized to 1 %, in a binary search tree. Equal keys go right, so
- * records with the same key stay in insert order.
+ * quantized to 1 %, in a binary search tree with one node per key. Each
+ * node keeps a list of its records in insert order (oldest first).
  */
 
 /* one tick: the reading, the state at that moment, and the status word */
@@ -83,9 +83,11 @@ store_walk: visits every record in key order (in-order walk)
 void store_walk(const store_t *s, store_visit_t visit, void *ctx);
 
 /*
-store_height: the height of the tree, in nodes: 0 when empty, 1 with
-              one record. The tree is not balanced: keys that only
-              rise (or only fall) make one long chain, height = count.
+store_height: the height of the tree, in nodes (one node per key): 0
+              when empty, 1 with one key, however many records share it.
+              The tree is not balanced: keys that only rise (or only
+              fall) make one long chain, height = number of keys (at
+              most 101 for 0..100 %RH).
 
     Returns: the height; 0 for NULL
 */
