@@ -97,7 +97,7 @@ TODO steps; I wrote the function bodies):
   `bad_junk.txt`, `bad_two_start.txt`); `round_tenth` no longer gives -0.0
   (`sensor.c`, `neg_zero.txt`); `parse_time` rejects a number that is too big
   (`main.c`). Also new Known limits bullets in `SPEC.md`
-- the held trigger through a heat pause (12-04, the rule is yours): a
+- the held trigger through a heat pause (12-04, the rule is mine): a
   squeeze that was pumping and is still held when it cools carries on, with
   no new squeeze (`held` in `pump_t` and the TEMP_OK branch of `run_events`
   in `main.c`). Claude's first version also counted a squeeze made while it
@@ -134,6 +134,15 @@ TODO steps; I wrote the function bodies):
   HW6, and rejects values the sensor can't hold; `store_insert` takes only
   0..100 %RH; `aux_add` refuses nan; `main` exits 1 if the output can't be
   written; `make clean` removes `asan.log`. Five more `bad_*.txt` scenarios
+- the fixes from the fourth review (12-04, 11 of 12; the 12th was a SPEC
+  sentence about a trigger held into a new sale): a `#` comment stuck to the
+  last field is a comment again (Claude's third-round parser had broken
+  that), `skip_space` skips all whitespace, a tiny float like `1e-40` is
+  accepted, a long comment line is skipped instead of rejected,
+  `store_find` and `store_between` stop at the records there were when they
+  started, and comments in `store.h`, `report.h`, `main.c`, `test_fsm.c`.
+  The scenarios `long_comment`, `comment_glued`, `tiny_number`, a new
+  `bad_long_line`, and `test_visit_inserts` in `tests/test_store.c`
 - the tests for those changes: the `aux_sort` calls and new tests in
   `tests/test_aux.c`, and the 12 `store_between` tests in
   `tests/test_store.c`. I wrote the list of cases; Claude wrote the code

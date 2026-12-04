@@ -292,11 +292,17 @@ int store_count(const store_t *s) {
    returns how many there were */
 static int visit_list(const store_t *s, int nd, store_visit_t visit, void *ctx) {
     int count = 0;
+    // stop at the node's last record as it was when we started: a visit
+    // that inserts the same key would otherwise make the list never end
+    int last = s->nodes[nd].last;
     for (int e = s->nodes[nd].first; e != NONE; e = s->entries[e].next) {
         if (visit != NULL) {
             visit(&s->entries[e].record, ctx);
         }
         count++;
+        if (e == last) {
+            break;
+        }
     }
     return count;
 }
@@ -358,8 +364,10 @@ void store_between(const store_t *s, time_t t0, time_t t1, store_visit_t visit, 
         }
     }
 
-    /* visit forward until past t1 */
-    for (int i = lo; i < s->n && s->entries[i].record.reading.timestamp <= t1; i++) {
+    /* visit forward until past t1, but only the records there were when we
+       started: a visit that inserts would otherwise never reach the end */
+    int end = s->n;
+    for (int i = lo; i < end && s->entries[i].record.reading.timestamp <= t1; i++) {
         visit(&s->entries[i].record, ctx);
     }
 }

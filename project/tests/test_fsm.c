@@ -36,7 +36,7 @@ static void check_step(const char *name, fsm_state_t s, fsm_event_t e, fsm_state
     check_int(label, action, want_action);
 }
 
-/* checks the 12 rows that change state, plus the SPEC decisions and one safety row (IDLE+TRIGGER_ON) */
+/* checks the 13 rows that change state, plus the SPEC decisions and one safety row (IDLE+TRIGGER_ON) */
 int main(void) {
     check_step("IDLE+CARD",               STATE_IDLE,       EVENT_CARD,          STATE_AUTHORIZED, ACTION_START_SALE);
     check_step("IDLE+TRIGGER_ON",         STATE_IDLE,       EVENT_TRIGGER_ON,    STATE_IDLE,       ACTION_NONE);

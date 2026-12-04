@@ -10,7 +10,7 @@
 #include <ctype.h>    /* isspace, isxdigit */
 #include <stdlib.h>   /* strtoll, strtof, strtoull */
 #include <errno.h>    /* errno, ERANGE */
-#include <math.h>     /* isfinite */
+#include <math.h>     /* isfinite, fabsf, HUGE_VALF */
 
 // index of the line in effect, at this tick. The caller passes the answer
 // it got for the previous tick (0 the first time), so each call only looks at
@@ -41,17 +41,17 @@ int scenario_at(const scenario_t *scenario, int tick, int from) {
 }
 
 
-/* moves *p past spaces and tabs */
+/* moves *p past any whitespace (the same set isspace and field_ends use) */
 static void skip_space(const char **p) {
-    while (**p == ' ' || **p == '\t') {
+    while (isspace((unsigned char) **p)) {
         (*p)++;
     }
 }
 
 /* 1 if the character after a number ends the field: a space, the end of
-   the line, or the end of the text */
+   the line, the end of the text, or a # comment stuck to it ("0x1#note") */
 static int field_ends(char c) {
-    return c == '\0' || isspace((unsigned char) c);
+    return c == '\0' || c == '#' || isspace((unsigned char) c);
 }
 
 /* reads a whole decimal number at *p into *out and moves *p past it.
@@ -71,13 +71,15 @@ static int read_ll(const char **p, long long *out) {
 }
 
 /* the same for a float ("25.0", "-3.5", also "nan" and "inf", which the
-   caller checks) */
+   caller checks). ERANGE is bad only on overflow: a tiny value like 1e-40
+   also sets it, but it is still a real (near 0) number */
 static int read_float(const char **p, float *out) {
     skip_space(p);
     char *end;
     errno = 0;
     float v = strtof(*p, &end);
-    if (end == *p || errno == ERANGE || !field_ends(*end)) {
+    int overflow = (errno == ERANGE && fabsf(v) == HUGE_VALF);
+    if (end == *p || overflow || !field_ends(*end)) {
         return 0;
     }
     *out = v;
@@ -137,16 +139,25 @@ int scenario_load(const char *file, scenario_t *scenario) {
         char first;
         long long value;
 
-        // no '\n' and not the end of the file: the line didn't fit in buff,
-        // and the rest of it would be read as a new line. bad line, stop
-        if (strchr(buff, '\n') == NULL && !feof(reading)) {
-            result = line_num;
-            break;
-        }
-
         // blank: skip
         if (sscanf(buff, " %c", &first) != 1)
             continue;
+
+        // no '\n' and not the end of the file: the line didn't fit in buff,
+        // and the rest of it would be read as a new line. A comment: throw
+        // the rest away up to its '\n' and skip it. Anything else: bad
+        // line, stop
+        if (strchr(buff, '\n') == NULL && !feof(reading)) {
+            if (first != '#') {
+                result = line_num;
+                break;
+            }
+            int c;
+            while ((c = fgetc(reading)) != EOF && c != '\n') {
+                // throw away the rest of the comment
+            }
+            continue;
+        }
 
         // comment: skip
         if (first == '#')

@@ -21,8 +21,9 @@ report_collect: copies the records with t0 <= timestamp <= t1 into out,
 
     Takes:   a store, the window, an array, and how many it holds
     Returns: how many records are in the window (0 if none), even if that is
-             more than max: then only the first max were copied, and the
-             caller can see that from the return value being > max.
+             more than max: then only the first max were copied. So the
+             return value can be larger than out: read only
+             out[0 .. min(return, max) - 1].
              -1 if s or out is NULL, or t0 is after t1
 */
 int report_collect(const store_t *s, time_t t0, time_t t1, record_t *out, int max);

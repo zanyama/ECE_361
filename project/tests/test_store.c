@@ -451,7 +451,50 @@ static void test_between(void) {
     store_destroy(s);
 }
 
+/* ctx for insert_every: the store, how many it visited, how many it added */
+typedef struct {
+    store_t *s;
+    int visited;
+    int added;
+} every_t;
+
+/* visit function: inserts a copy of every record it is given. The cap of
+   1000 only stops the test if the store ever visits what was just added */
+static void insert_every(const record_t *r, void *ctx) {
+    every_t *ev = ctx;
+    ev->visited++;
+    if (ev->added < 1000 && store_insert(ev->s, r) == 0) {
+        ev->added++;
+    }
+}
+
+/* a visit that inserts must not see its own inserts: store_find and
+   store_between visit only the records there were when they started.
+   All timestamps are 0, so the copies are never older than the last record */
+static void test_visit_inserts(void) {
+    store_t *s = store_create();
+    for (int i = 0; i < 10; i++) {
+        record_t r = make(50.0f);       /* one key, a list of 10 */
+        store_insert(s, &r);
+    }
+
+    every_t ev = { s, 0, 0 };
+    int n = store_find(s, 50, insert_every, &ev);
+    check_int("find + insert: returns the 10 that were there", n, 10);
+    check_int("find + insert: visits 10",                      ev.visited, 10);
+    check_int("find + insert: the 10 copies went in",          store_count(s), 20);
+
+    every_t ev2 = { s, 0, 0 };
+    store_between(s, 0, 0, insert_every, &ev2);
+    check_int("between + insert: visits the 20 that were there", ev2.visited, 20);
+    check_int("between + insert: the 20 copies went in",         store_count(s), 40);
+
+    store_destroy(s);
+}
+
 int main(void) {
+    test_visit_inserts();
+
     /* record_compare */
     record_t a = make(45.2f), b = make(45.7f);
     check_int("compare: same 1% step", record_compare(&a, &b), 0);

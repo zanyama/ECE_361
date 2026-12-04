@@ -1,0 +1,5 @@
+# a humidity too small for a float to hold exactly (1e-40) is still a real
+# number near 0, not an error: the trace shows rh=0.0
+start 1791273600
+0 25.0 1e-40 0x0
+1 25.0 50.0 0x0

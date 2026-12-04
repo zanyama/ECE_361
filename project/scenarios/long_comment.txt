@@ -1,0 +1,6 @@
+# a comment longer than 254 characters is skipped to its end: the data line
+# hidden in its tail ("1 25.0 50.0 0x1") must not load, so the trace has no tick 1
+start 1791273600
+0 25.0 50.0 0x0
+# xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1 25.0 50.0 0x1
+5 25.0 50.0 0x0

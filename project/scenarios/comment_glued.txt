@@ -1,0 +1,5 @@
+# a # comment stuck right after the last field (no space) is still a comment
+start 1791273600#starts at 2026-10-06 08:00:00
+0 25.0 50.0 0x0#idle
+2 25.0 50.0 0x1#card in
+4 25.0 50.0 0x0#card out

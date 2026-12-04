@@ -119,7 +119,9 @@ Actions (lamp = AUTH LED, bit 1; pump = PUMP LED, bit 0):
   trigger going 0 to 1) starts pumping. run_events uses the pressed and
   released edges, not the switch level, so a trigger still held after a
   hang-up does nothing until it is released and squeezed again.
-  scenarios/unexpected.txt, ticks 34-36 and 40-45, tests it.
+  scenarios/unexpected.txt, ticks 34-36 and 40-45, tests it. For
+  AUTH_TIMEOUT a trigger held since before the card counts as "without
+  TRIGGER": if it is never let go, the 60 ticks run out and the sale ends.
 
 ## Where the event code lives
 run_events in main.c turns the sensor reading and the switch changes into
@@ -304,9 +306,10 @@ real device would answer many questions.
   value added.
 - A key with many readings has a long list. `store_find` visits all of them,
   which it has to do anyway.
-- `scenario_load` rejects, as a bad line: a line longer than 254 characters
-  (its tail would otherwise be read as a new line, so a long comment could
-  hide a data line), anything after the fields but a `#` comment (on data
+- `scenario_load` rejects, as a bad line: a data or `start` line longer than
+  254 characters (its tail would otherwise be read as a new line). A comment
+  that long is read to its end and skipped, so nothing hidden in its tail
+  loads (scenarios/long_comment.txt). Also: anything after the fields but a `#` comment (on data
   lines and the `start` line), a second `start` line, a tick below 0 or above
   `SCENARIO_MAX_TICK` (so a number too big for an `int` can't wrap), and a
   `start` outside 1970..9999, a tick whose time (`start + tick`) is past the
@@ -319,8 +322,9 @@ real device would answer many questions.
   let fields run together and its overflow is undefined. A file that can't be read (a
   directory, a disk error) gives "cannot open" instead of using part of it.
   Each has a `scenarios/bad_*.txt`.
-- If writing the output fails (a full disk, a closed pipe), `pump` says so
-  and exits 1.
+- If writing the output fails (a full disk, a write error), `pump` says so
+  and exits 1. A closed pipe (`./pump file | head -1`) is different: the
+  system stops `pump` with SIGPIPE before it can say anything.
 - If a time can't be printed, the trace and the report show
   `XXXX-XX-XX XX:XX:XX` instead of garbage.
 - `store_insert` refuses a humidity that is nan or outside 0..100 %RH, the

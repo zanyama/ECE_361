@@ -353,7 +353,7 @@ int main(int argc, char *argv[]) {
                aux_count_above(aux, RH_QUESTION), aux_count(aux));
     }
 
-    /* the output couldn't be written (a full disk, a closed pipe): don't
+    /* the output couldn't be written (a full disk, a write error): don't
        exit 0 as if it had been */
     if (fflush(stdout) == EOF || ferror(stdout)) {
         fprintf(stderr, "writing the output failed\n");

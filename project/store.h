@@ -23,7 +23,8 @@ typedef struct store store_t;
 
 /*
 record_compare: orders two records by humidity, in whole percent
-                (45.2 and 45.7 are the same)
+                (45.2 and 45.7 are the same), using record_key (so
+                a humidity outside 0..100 compares as 0 or 100)
 
     Takes:   two records
     Returns: negative, 0, or positive, like strcmp. 0 whenever the keys
@@ -35,7 +36,10 @@ int record_compare(const record_t *a, const record_t *b);
 
 /*
 record_key: the key a record is stored under: its humidity rounded
-            down to a whole percent (45.2 and 45.7 are both 45)
+            down to a whole percent (45.2 and 45.7 are both 45).
+            A humidity below 0 gives 0, above 100 gives 100, and nan
+            gives 0 (store_insert refuses those, so only a record
+            that was never stored can hit this)
 
     Takes:   a record (not NULL)
     Returns: the key
@@ -44,7 +48,9 @@ int record_key(const record_t *r);
 
 /*
 store_visit_t: a function the store calls once per record, for
-               store_walk and store_find. ctx is whatever the caller
+               store_walk, store_find and store_between. It may insert
+               into the store; the records it adds are not visited in
+               that same call. ctx is whatever the caller
                passed in (a counter, an array to fill, ...); the store
                only hands it back.
 */
