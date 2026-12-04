@@ -63,7 +63,13 @@ Actions (lamp = AUTH LED, bit 1; pump = PUMP LED, bit 0):
 - TRIGGER squeezed while PAUSED for vapor: ignored. Each squeeze is a
   session, and every session needs to be under the given temperature threshold. A session that began above the threshold never actually pumps. Pumping
   resumes only on a new squeeze after the temperature is back at or
-  below 42.0 C; TEMP_OK alone stays in PAUSED.
+  below 42.0 C; TEMP_OK alone stays in PAUSED. One exception: if a squeeze
+  was pumping when the heat came and the trigger is still held down when it
+  is back at or below 42.0 C, pumping carries on with no new squeeze (the
+  sale was already in progress). Letting go ends that: then it needs a new
+  squeeze. scenarios/sale.txt and thresholds.txt hold it through the heat,
+  vapor.txt lets go, and held_heat.txt shows a squeeze made during the heat
+  does not count.
 
 - HANG_UP while AUTHORIZED: cancels the sale (back to IDLE, lamp off),
   the same as AUTH_TIMEOUT. The timeout only guesses the customer left;
@@ -73,7 +79,8 @@ Actions (lamp = AUTH LED, bit 1; pump = PUMP LED, bit 0):
 - TEMP_HIGH while AUTHORIZED: goes to PAUSED, the same place PUMPING goes
   when it gets too hot. The motor is not on yet, so the action is NONE;
   only the color changes. The sale stays open: once it is back at or
-  below 42.0 C, a new squeeze starts pumping.
+  below 42.0 C, a new squeeze starts pumping (nothing was pumping, so there is
+  no squeeze to carry on).
 
 - HANG_UP while PAUSED: ends the sale (COMPLETE, lamp off; the motor is
   already off), even if 0 liters were pumped. Hanging up says the

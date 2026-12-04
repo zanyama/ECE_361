@@ -9,7 +9,7 @@
 2026-10-06 08:00:08 state=PAUSED temp=45.1 rh=70.0 leds=0x2 status=0x0000002e
 2026-10-06 08:00:09 state=PAUSED temp=42.1 rh=70.1 leds=0x2 status=0x0000002e
 2026-10-06 08:00:10 state=PAUSED temp=42.1 rh=70.1 leds=0x2 status=0x0000002e
-2026-10-06 08:00:11 state=PAUSED temp=42.0 rh=70.0 leds=0x2 status=0x0000000e
+2026-10-06 08:00:11 state=PUMPING temp=42.0 rh=70.0 leds=0x3 status=0x0000000b
 2026-10-06 08:00:12 state=PAUSED temp=42.0 rh=70.0 leds=0x2 status=0x0000000e
 2026-10-06 08:00:13 state=PUMPING temp=42.0 rh=70.0 leds=0x3 status=0x0000000b
 2026-10-06 08:00:14 state=PUMPING temp=42.0 rh=70.0 leds=0x3 status=0x0000000b

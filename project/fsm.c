@@ -49,8 +49,8 @@ const fsm_transition_t fsm_table[STATE_COUNT][EVENT_COUNT] = {
         [EVENT_TEMP_OK]       = { STATE_PUMPING,  ACTION_NONE      },
     },
 
-    /* PAUSED: a new squeeze resumes (main.c holds back TRIGGER_ON
-       while it is too hot). hanging up or waiting 60 ticks ends
+    /* PAUSED: a new squeeze resumes, or the held one after a heat pause
+       (main.c holds back TRIGGER_ON while it is too hot). hanging up or waiting 60 ticks ends
        the sale, lamp off */
     [STATE_PAUSED] = {
         [EVENT_CARD]          = { STATE_PAUSED,   ACTION_NONE     },

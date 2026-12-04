@@ -12,8 +12,8 @@ start 1791273600                # 2026-10-06 08:00:00 UTC
 5       45.0   70.0  0x2      # exactly 45.0: not above, still PUMPING; 70.0 not counted
 7       45.1   70.0  0x2      # 45.1 is above 45.0: TEMP_HIGH, PAUSED, motor off
 9       42.1   70.1  0x2      # 42.1: still too hot, PAUSED; 70.1 counted (ticks 9, 10)
-11      42.0   70.0  0x2      # exactly 42.0: TEMP_OK, but still PAUSED (SPEC: needs a new squeeze)
-12      42.0   70.0  0x0      # release
+11      42.0   70.0  0x2      # exactly 42.0: TEMP_OK, trigger still held: PUMPING carries on
+12      42.0   70.0  0x0      # release: PAUSED
 13      42.0   70.0  0x2      # new squeeze at exactly 42.0: PUMPING
 15      42.0   70.0  0x4      # HANG_UP (trigger let go): COMPLETE
 16      42.0   70.0  0x0

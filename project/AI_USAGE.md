@@ -97,6 +97,14 @@ TODO steps; I wrote the function bodies):
   `bad_junk.txt`, `bad_two_start.txt`); `round_tenth` no longer gives -0.0
   (`sensor.c`, `neg_zero.txt`); `parse_time` rejects a number that is too big
   (`main.c`). Also new Known limits bullets in `SPEC.md`
+- the held trigger through a heat pause (12-04, the rule is yours): a
+  squeeze that was pumping and is still held when it cools carries on, with
+  no new squeeze (`held` in `pump_t` and the TEMP_OK branch of `run_events`
+  in `main.c`). Claude's first version also counted a squeeze made while it
+  was hot; that contradicted my own SPEC decision, so the flag is now set
+  only by a squeeze that started pumping. New scenario `held_heat.txt`;
+  `sale.txt` and `thresholds.txt` traces changed, and their comments and
+  the SPEC decision were updated
 - the tests for those changes: the `aux_sort` calls and new tests in
   `tests/test_aux.c`, and the 12 `store_between` tests in
   `tests/test_store.c`. I wrote the list of cases; Claude wrote the code

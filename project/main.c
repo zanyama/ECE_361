@@ -53,6 +53,7 @@ typedef struct {
     float liters;       /* pumped in this sale */
     int   idle_ticks;   /* ticks in AUTHORIZED, or PAUSED while cool, without a squeeze */
     int   done_ticks;   /* ticks in COMPLETE */
+    int   held;         /* 1 while a squeeze that started pumping is still held down */
 } pump_t;
 
 /* prints what failed and returns 1 if rc is nonzero (from HW6) */
@@ -134,7 +135,7 @@ static void step(pump_t *p, fsm_event_t e) {
 }
 
 /* turns this tick's changes into events, in a fixed order */
-static void run_events(pump_t *p, uint32_t pressed, uint32_t released, float temp_c) {
+static void run_events(pump_t *p, uint32_t switches, uint32_t pressed, uint32_t released, float temp_c) {
     /* the state at the start of the tick. The timers count only whole ticks
        spent in a state, so the tick a state is entered doesn't count:
        COMPLETE always lasts 5 ticks and AUTHORIZED 60, whichever event
@@ -148,6 +149,14 @@ static void run_events(pump_t *p, uint32_t pressed, uint32_t released, float tem
     else if (p->too_hot && temp_c <= TEMP_OK_C) {
         p->too_hot = 0;
         step(p, EVENT_TEMP_OK);
+        /* pumping was interrupted by heat and the same squeeze is still held:
+           carry on pumping, no new squeeze needed. A squeeze made while it
+           was hot, or before the sale, never set held, so it still needs a
+           new one. */
+        if (p->state == STATE_PAUSED && p->held && (switches & SW_TRIGGER) &&
+            !(pressed & SW_TRIGGER)) {
+            step(p, EVENT_TRIGGER_ON);
+        }
     }
     if (pressed & SW_CARD) {
         step(p, EVENT_CARD);
@@ -157,8 +166,14 @@ static void run_events(pump_t *p, uint32_t pressed, uint32_t released, float tem
     }
     if ((pressed & SW_TRIGGER) && !p->too_hot) {
         step(p, EVENT_TRIGGER_ON);
+        /* this squeeze started pumping: if the trigger stays down through a
+           heat pause, pumping carries on when it is cool again */
+        if (p->state == STATE_PUMPING) {
+            p->held = 1;
+        }
     }
     if (released & SW_TRIGGER) {
+        p->held = 0;
         step(p, EVENT_TRIGGER_OFF);
     }
     /* a card swiped while it was already too hot: TEMP_HIGH only fires when
@@ -166,6 +181,10 @@ static void run_events(pump_t *p, uint32_t pressed, uint32_t released, float tem
        sale waits in PAUSED (red) like any other hot sale (fix by Claude) */
     if (p->too_hot && p->state == STATE_AUTHORIZED) {
         step(p, EVENT_TEMP_HIGH);
+    }
+    /* the sale is over: the next sale needs a new squeeze */
+    if (p->state == STATE_IDLE || p->state == STATE_COMPLETE) {
+        p->held = 0;
     }
     if (p->state == STATE_PUMPING) {
         p->liters += LITERS_PER_TICK;
@@ -247,7 +266,7 @@ int main(int argc, char *argv[]) {
 
     pump_t p = {
         .state = STATE_IDLE, .pump_on = 0, .auth_on = 0, .too_hot = 0,
-        .liters = 0.0f, .idle_ticks = 0, .done_ticks = 0
+        .liters = 0.0f, .idle_ticks = 0, .done_ticks = 0, .held = 0
     };
     uint32_t before = 0;            /* last tick's switches */
     int last = scen.lines[scen.num_lines - 1].tick;
@@ -278,7 +297,7 @@ int main(int argc, char *argv[]) {
         uint32_t released = panel_released(switches, before);
         before = switches;
 
-        run_events(&p, pressed, released, r.temp_c);
+        run_events(&p, switches, pressed, released, r.temp_c);
         //the outputs:
         uint32_t status = make_status(&p);
         iom361_writeReg(base, LEDS_REG, status & 0x3, &io_rc);
