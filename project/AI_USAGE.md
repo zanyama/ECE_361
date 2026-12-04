@@ -121,6 +121,13 @@ TODO steps; I wrote the function bodies):
   `XXXX-XX-XX XX:XX:XX` when it fails; `report_collect` returns the whole
   count; `regress.sh` checks `pump`'s exit code and `run_all.sh` checks each
   program's; five new `bad_*.txt` scenarios and the new tests
+- the fixes from the review after that (12-04, all 11): `clock_format` puts
+  the placeholder back when `strftime` fails; `scenario_load` checks
+  `start + tick`, the switches field, and read errors; the 60-tick timer
+  starts over when it cools (`main.c`, `vapor_timer.txt`); `held` is cleared
+  last in `run_events`; `store_insert` refuses nan or huge humidity and
+  copies the record first; `make asan` no longer calls a broken run clean;
+  two comments. Plus the new tests and `bad_*.txt` scenarios
 - the tests for those changes: the `aux_sort` calls and new tests in
   `tests/test_aux.c`, and the 12 `store_between` tests in
   `tests/test_store.c`. I wrote the list of cases; Claude wrote the code

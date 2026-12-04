@@ -1,6 +1,6 @@
 /* aux.h: a sorted dynamic array of humidity readings (%RH) with binary search.
- * main fills it at the end of a run; binary search then answers questions like
- * "how many readings were above 70 %RH". aux_t is opaque: other files hold an
+ * main adds each reading as it runs and sorts once at the end; binary search
+ * then answers questions like "how many readings were above 70 %RH". aux_t is opaque: other files hold an
  * aux_t * but can only use it through these functions. */
 
 #ifndef AUX_H

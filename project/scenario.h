@@ -36,7 +36,7 @@ scenario_load: reads a scenario file into *scenario
     Takes:   file: the scenario file name
              scenario: where the loaded scenario is stored
     Returns: 0 on success
-             -1 if the file can't be opened
+             -1 if the file can't be opened or reading it fails
              the number of the first bad line, counting every line from 1
              bad lines include: no start line, missing field(s), tick not
                                 increasing, more than SCENARIO_MAX_LINES data
@@ -45,7 +45,9 @@ scenario_load: reads a scenario file into *scenario
                                 a second start line, nan or inf, a line
                                 longer than 254 characters, a tick below 0
                                 or above SCENARIO_MAX_TICK, a start below 0
-                                or above SCENARIO_MAX_START
+                                or above SCENARIO_MAX_START, a tick whose
+                                time (start + tick) is past it, switches
+                                past 32 bits or "0x" with no digit
     Assumes: file and scenario are not NULL
 */
 int scenario_load(const char *file, scenario_t *scenario);

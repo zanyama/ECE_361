@@ -1,0 +1,3 @@
+# "0x" with no digit: used to load as 0
+start 1791273600
+0 25.0 50.0 0x

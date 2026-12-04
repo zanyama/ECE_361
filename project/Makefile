@@ -78,7 +78,7 @@ asan:
 	$(MAKE) clean
 	@grep 'make test:' asan.log
 	@! grep -E 'ERROR: |runtime error' asan.log
-	@grep -q ' 0 failed' asan.log
+	@grep -q ' 0 failed$$' asan.log
 	@echo "asan: clean (full output in asan.log)"
 
 clean:

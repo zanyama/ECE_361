@@ -1,0 +1,3 @@
+# switches past 32 bits: used to load as 0xFFFFFFFF, every switch pressed
+start 1791273600
+0 25.0 50.0 0x1ffffffff

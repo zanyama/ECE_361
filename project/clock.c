@@ -25,6 +25,9 @@ int clock_format(time_t t, char *buf, size_t n) {
    }
 
    if (strftime(buf, n, "%Y-%m-%d %H:%M:%S", tm) == 0) {
+      // it didn't fit (year 10000 has 5 digits). strftime may have written
+      // part of it already, so put the placeholder back
+      strcpy(buf, CLOCK_BAD);
       return 0;
    }
 

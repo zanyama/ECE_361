@@ -20,7 +20,7 @@
 #include <stddef.h>     /* NULL */
 #include <stdlib.h>     /* malloc, realloc, free */
 #include <limits.h>     /* INT_MAX */
-#include <math.h>       /* floor */
+#include <math.h>       /* floor, isfinite */
 #include "store.h"
 
 #define STORE_MAX   2       /* stores that can exist at the same time */
@@ -28,6 +28,7 @@
 #define NODE_START  16      /* keys a new store has room for; doubles when full
                                (there are only about 101 keys, 0..100 %RH) */
 #define NONE        (-1)    /* "no entry" / "no node" in a link */
+#define RH_LIMIT    1000000 /* store_insert refuses a humidity outside +-this */
 
 /* one record, and the index of the next record with the same key (NONE at the end) */
 struct entry {
@@ -61,8 +62,14 @@ static store_t pool[STORE_MAX];
 
 int record_key(const record_t *r) {
     // floor: 45.0 to 45.9 are all 45
-    int k = (int) floor(r->reading.rh_pct);
-    return k;
+    double k = floor(r->reading.rh_pct);
+
+    // casting nan, or a number too big for an int, is undefined: keep the
+    // key in range (store_insert refuses such records anyway)
+    if (!(k >= -RH_LIMIT && k <= RH_LIMIT)) {      // also true for nan
+        return (k < 0) ? -RH_LIMIT : RH_LIMIT;
+    }
+    return (int) k;
 }
 
 int record_compare(const record_t *a, const record_t *b) {
@@ -76,7 +83,7 @@ int record_compare(const record_t *a, const record_t *b) {
 store_t *store_create(void) {
     for (int i = 0; i < STORE_MAX; i++) {
         if (!pool[i].in_use) {
-            /* room for STORE_START records and keys */
+            /* room for STORE_START records and NODE_START keys */
             struct entry *e = malloc(STORE_START * sizeof *e);
             struct node *nd = malloc(NODE_START * sizeof *nd);
 
@@ -182,6 +189,17 @@ int store_insert(store_t *s, const record_t *r) {
     if (s == NULL || r == NULL || !s->in_use) {
         return -1;
     }
+
+    // a humidity that isn't a real number, or is absurdly big, has no key
+    float rh = r->reading.rh_pct;
+    if (!isfinite(rh) || rh < -RH_LIMIT || rh > RH_LIMIT) {
+        return -1;
+    }
+
+    // a copy: r might point into entries[] itself (a record from a visit
+    // callback), and growing entries[] below would free what r points at
+    record_t rec = *r;
+    r = &rec;
 
     // store_between binary-searches entries[] by time, so they must stay in
     // time order: refuse a record older than the one before it

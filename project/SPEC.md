@@ -89,8 +89,11 @@ Actions (lamp = AUTH LED, bit 1; pump = PUMP LED, bit 0):
 
 - AUTH_TIMEOUT while PAUSED: regardless of how much has been pumped, complete
   the sale (COMPLETE, lamp off). If that much time has passed, we can assume
-  the customer is done. The 60 ticks count only while it is not too hot, so a
-  vapor pause never ends a sale on its own.
+  the customer is done. The 60 ticks count only while it is not too hot, and
+  they start over from 0 when it cools (TEMP_OK), so a vapor pause never ends
+  a sale on its own: after the heat the customer gets a full 60 cool ticks
+  again. scenarios/vapor_timer.txt tests it (before the fix, 58 cool ticks,
+  then heat, ended the sale 1 tick after it cooled).
 
 - Timers (AUTH_TIMEOUT, DONE_TIMEOUT): A timer tick counts only if the state
   at the end of the tick is the same as at the start. run_events keeps `was`,
@@ -306,10 +309,16 @@ real device would answer many questions.
   hide a data line), anything after the fields but a `#` comment (on data
   lines and the `start` line), a second `start` line, a tick below 0 or above
   `SCENARIO_MAX_TICK` (so a number too big for an `int` can't wrap), and a
-  `start` outside 1970..9999 (so its dates print and `start + tick` can't
-  overflow). Each has a `scenarios/bad_*.txt`.
+  `start` outside 1970..9999, a tick whose time (`start + tick`) is past the
+  end of 9999 (so every date prints and nothing overflows), and a switches
+  field past 32 bits or `0x` with no digit. A file that can't be read (a
+  directory, a disk error) gives "cannot open" instead of using part of it.
+  Each has a `scenarios/bad_*.txt`.
 - If a time can't be printed, the trace and the report show
   `XXXX-XX-XX XX:XX:XX` instead of garbage.
+- `store_insert` refuses a humidity that is nan, inf or beyond +-1000000 (its
+  key would not fit in an `int`), and copies the record first, so a record
+  taken from the store itself can be inserted again even when the store grows.
 - A store must not be used after `store_destroy`. `store_insert` refuses it
   and a second destroy does nothing, but if `store_create` has handed the
   slot out again, the old pointer is the new store.

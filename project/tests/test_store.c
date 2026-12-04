@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <math.h>     /* NAN */
 #include "store.h"
 
 static int total = 0;
@@ -191,6 +192,23 @@ static void count_only(const record_t *r, void *ctx) {
     (*(int *)ctx)++;
 }
 
+/* ctx for reinsert_once: the store, and whether it has inserted yet */
+typedef struct {
+    store_t *s;
+    int done;
+    int rc;
+} reinsert_t;
+
+/* visit function: inserts the record it is given back into the same store,
+   once. r points into the store's own entries[] */
+static void reinsert_once(const record_t *r, void *ctx) {
+    reinsert_t *ri = ctx;
+    if (!ri->done) {
+        ri->done = 1;
+        ri->rc = store_insert(ri->s, r);
+    }
+}
+
 /* the store grows (starts with room for 64, doubles): the links are indexes,
  * so they must still be right after the arrays move. 5000 records with 100
  * keys in a scrambled order, so the arrays are reallocated 7 times with
@@ -246,6 +264,27 @@ static void test_growth(void) {
     check_int("destroyed: insert refused",          store_insert(s, &r), -1);
     check_int("destroyed: count 0",                 store_count(s), 0);
     store_destroy(s);                               /* must not crash */
+
+    /* a humidity that is not a real number has no key: refused */
+    s = store_create();
+    r = make(NAN);
+    check_int("nan humidity refused",               store_insert(s, &r), -1);
+    r = make(1e10f);
+    check_int("huge humidity refused",              store_insert(s, &r), -1);
+    check_int("refused ones not stored",            store_count(s), 0);
+
+    /* inserting a record that lives in the store itself, at the moment the
+       store has to grow (64 -> 128): store_insert must copy it before the
+       realloc frees the old block (make asan catches it if not) */
+    r = make(50.0f);
+    for (int i = 0; i < 64; i++) {
+        store_insert(s, &r);
+    }
+    reinsert_t ri = { s, 0, -1 };
+    store_find(s, 50, reinsert_once, &ri);
+    check_int("reinsert while growing works",       ri.rc, 0);
+    check_int("reinsert: count 65",                 store_count(s), 65);
+    store_destroy(s);
 }
 
 /* one node per key (12-01, written by Claude): steady humidity no longer

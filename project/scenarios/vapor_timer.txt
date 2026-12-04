@@ -1,0 +1,16 @@
+# vapor_timer.txt: the 60-tick timer starts over when it cools (written by Claude)
+# Paused and cool for 58 ticks, then hot for 38: the sale must NOT end one
+# tick after it cools. Ticks counted before the heat don't carry over, so it
+# waits a full 60 cool ticks again (SPEC: a vapor pause never ends a sale on
+# its own).
+start 1791273600                # 2026-10-06 08:00:00 UTC
+# tick  temp   rh    switches
+0       25.0   50.0  0x0
+1       25.0   50.0  0x1      # CARD: AUTHORIZED
+2       25.0   50.0  0x2      # squeeze: PUMPING
+3       25.0   50.0  0x0      # release: PAUSED, cool, the timer counts
+62      46.0   50.0  0x0      # too hot after 58 cool ticks: the timer stops
+100     41.0   50.0  0x0      # cool again (TEMP_OK): the timer starts over; 100 is cool tick 1
+# ticks 100..159 are 60 cool ticks: AUTH_TIMEOUT at 159 (08:02:39), COMPLETE;
+# IDLE from tick 164 (without the fix it was COMPLETE at tick 101)
+166     41.0   50.0  0x0

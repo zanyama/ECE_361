@@ -1,0 +1,1 @@
+scenarios/bad_switches_big.txt: bad line 3

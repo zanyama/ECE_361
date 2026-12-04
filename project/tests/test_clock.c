@@ -60,6 +60,13 @@ int main(void) {
     check_int("format: buffer too small", clock_format(1791273600, small, sizeof small), 0);
     check_int("format: NULL buffer",      clock_format(1791273600, NULL, CLOCK_BUF_SIZE), 0);
 
+    /* year 10000 doesn't fit in 19 characters: returns 0 and buf holds
+       the placeholder, not half a date */
+    char buf[CLOCK_BUF_SIZE];
+    check_int("format: year 10000 returns 0", clock_format(253402300800LL, buf, sizeof buf), 0);
+    check_str("format: year 10000 placeholder", buf, CLOCK_BAD);
+    check_int("format: 9999-12-31 23:59:59 works", clock_format(253402300799LL, buf, sizeof buf), 1);
+
     printf("\n%d of %d tests passed\n", total - failures, total);
     return failures ? 1 : 0;
 }

@@ -4,6 +4,7 @@
 #include "scenario.h"
 #include <stdio.h>
 #include <string.h>   /* strchr */
+#include <ctype.h>    /* isxdigit */
 #include <math.h>     /* isfinite */
 
 // index of the line in effect, at this tick. The caller passes the answer
@@ -97,13 +98,21 @@ int scenario_load(const char *file, scenario_t *scenario) {
 
         // otherwise its a data line
         else {
-            unsigned int sw;
+            unsigned long long sw;  // read wide, then checked: %x overflows silently
             float temp, rh;
             long long tick;    // read wide, then checked: %d overflows silently
-            int n = sscanf(buff, "%lld %f %f %x %n", &tick, &temp, &rh, &sw, &used);
+            int sw_end = 0;    // where the switches field ends, set by %n
+            int n = sscanf(buff, "%lld %f %f %llx%n %n", &tick, &temp, &rh, &sw, &sw_end, &used);
 
             // not enough fields: bad line, stop
             if (n != 4) {
+                result = line_num;
+                break;
+            }
+
+            // switches: more than 32 bits, or "0x" with no digit after it
+            // (it reads as 0): bad line, stop
+            if (sw > 0xFFFFFFFFULL || !isxdigit((unsigned char) buff[sw_end - 1])) {
                 result = line_num;
                 break;
             }
@@ -135,6 +144,13 @@ int scenario_load(const char *file, scenario_t *scenario) {
                 break;
             }
 
+            // a tick whose time is past 9999-12-31 23:59:59: its date can't
+            // be printed. bad line, stop
+            if (scenario->start + tick > SCENARIO_MAX_START) {
+                result = line_num;
+                break;
+            }
+
             // first data line must be tick 0: bad line, stop
             if (scenario->num_lines == 0 && tick != 0) {
                 result = line_num;
@@ -159,9 +175,16 @@ int scenario_load(const char *file, scenario_t *scenario) {
             slot->tick = (int) tick;
             slot->temp_c = temp;
             slot->rh_pct = rh;
-            slot->switches = sw;
+            slot->switches = (uint32_t) sw;
             scenario->num_lines ++;
         }
+    }
+
+    // fgets stopped because reading failed (a directory, a disk error), not
+    // because the file ended: say the file couldn't be read, instead of
+    // using half of it
+    if (result == 0 && ferror(reading)) {
+        result = -1;
     }
 
     // no error, but no data lines: bad, point to the line after the last

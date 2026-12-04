@@ -1,0 +1,1 @@
+scenarios/bad_switches_empty.txt: bad line 3

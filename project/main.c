@@ -151,6 +151,11 @@ static void run_events(pump_t *p, uint32_t switches, uint32_t pressed, uint32_t 
     else if (p->too_hot && temp_c <= TEMP_OK_C) {
         p->too_hot = 0;
         step(p, EVENT_TEMP_OK);
+        /* the 60-tick timer starts over when it cools: ticks counted before
+           the heat don't carry over, so a vapor pause never ends a sale on
+           its own (PAUSED -> PAUSED is no state change, so step() doesn't
+           reset it) */
+        p->idle_ticks = 0;
         /* pumping was interrupted by heat and the same squeeze is still held:
            carry on pumping, no new squeeze needed. A squeeze made while it
            was hot, or before the sale, never set held, so it still needs a
@@ -184,10 +189,6 @@ static void run_events(pump_t *p, uint32_t switches, uint32_t pressed, uint32_t 
     if (p->too_hot && p->state == STATE_AUTHORIZED) {
         step(p, EVENT_TEMP_HIGH);
     }
-    /* the sale is over: the next sale needs a new squeeze */
-    if (p->state == STATE_IDLE || p->state == STATE_COMPLETE) {
-        p->held = 0;
-    }
     if (p->state == STATE_PUMPING) {
         p->liters += LITERS_PER_TICK;
         if (p->liters >= LITER_LIMIT) {
@@ -206,6 +207,11 @@ static void run_events(pump_t *p, uint32_t switches, uint32_t pressed, uint32_t 
         if (p->done_ticks >= DONE_TIMEOUT_TICKS) {
             step(p, EVENT_DONE_TIMEOUT);
         }
+    }
+    /* the sale is over: the next sale needs a new squeeze. Last, so a sale
+       that ended in this tick (limit, timeout) is cleared too */
+    if (p->state == STATE_IDLE || p->state == STATE_COMPLETE) {
+        p->held = 0;
     }
 }
 
