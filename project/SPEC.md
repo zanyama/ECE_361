@@ -48,8 +48,13 @@ From the temperature:
 
 Any other (state, event) pair: same state, action NONE.
 
-<!-- TODO (you): one sentence on what each action does to the LEDs
-     (lamp = AUTH bit 1, pump = PUMP bit 0), e.g. "START_SALE: lamp on". -->
+Actions (lamp = AUTH LED, bit 1; pump = PUMP LED, bit 0):
+- START_SALE: lamp on, liters reset to 0
+- MOTOR_ON: pump on
+- MOTOR_OFF: pump off
+- BOTH_OFF: pump off and lamp off
+- LAMP_OFF: lamp off
+- NONE: nothing changes
 
 ## Decisions
 - CARD during PUMPING: ignore- finish the current transaction and return to IDLE
@@ -80,23 +85,37 @@ Any other (state, event) pair: same state, action NONE.
   the customer is done. The 60 ticks count only while it is not too hot, so a
   vapor pause never ends a sale on its own.
 
-- Timers (AUTH_TIMEOUT, DONE_TIMEOUT): <!-- TODO (you): when does a tick
-  count toward the 60 / the 5? (hint: `was` in run_events, main.c). Why does
-  that make COMPLETE always show 5 ticks? -->
+- Timers (AUTH_TIMEOUT, DONE_TIMEOUT): A timer tick counts only if the state
+  at the end of the tick is the same as at the start. run_events keeps `was`,
+  a snapshot of the state taken before any event runs. The tick that enters a
+  state never counts, however it was entered, so COMPLETE always lasts 5 ticks
+  and the AUTHORIZED timeout is exactly 60. Before the fix, COMPLETE after
+  LIMIT_REACHED showed 5 ticks but after HANG_UP only 4.
 
-- Unexpected input: <!-- TODO (you): what happens to a switch that changes in
-  a state where it means nothing? (scenario unexpected.txt tests this) -->
+- Unexpected input: A switch that changes in a state where it means nothing
+  does nothing: the state stays the same and the action is NONE. This is the
+  rule under the transitions table: any other (state, event) pair stays in the
+  same state with action NONE. scenarios/unexpected.txt tests it.
 
-- Card swiped while already too hot: <!-- TODO (you): what happens, and
-  why? (scenario hot_card.txt tests this) -->
+- Card swiped while already too hot: A card swiped while the temperature is
+  already above 45.0 C sends the sale straight to PAUSED (red). TEMP_HIGH only
+  fires when the temperature crosses 45.0 C, so no event would come by itself;
+  run_events sends TEMP_HIGH right after the card if too_hot is set and the
+  state is AUTHORIZED (main.c lines 161-166). Without that, the sale would sit
+  AUTHORIZED (yellow) and time out after 60 ticks. scenarios/hot_card.txt
+  tests it.
 
-- Trigger held across a hang-up or into a new sale: <!-- TODO (you): what
-  happens, and why? (scenario unexpected.txt, ticks 34-36 and 40-45, tests this) -->
+- Trigger held across a hang-up or into a new sale: Only a new squeeze (the
+  trigger going 0 to 1) starts pumping. run_events uses the pressed and
+  released edges, not the switch level, so a trigger still held after a
+  hang-up does nothing until it is released and squeezed again.
+  scenarios/unexpected.txt, ticks 34-36 and 40-45, tests it.
 
 ## Where the event code lives
-<!-- TODO (you): which function turns a reading + the switch register into
-     events, and which file is it in? Why there and not in sensor.c?
-     (hint: what does it need to know that sensor.c doesn't have?) -->
+run_events in main.c turns the sensor reading and the switch changes into
+events, in a fixed order. It needs things sensor.c doesn't have: the pump's
+state, the too_hot flag, the timers and the previous switch value. sensor.c
+only reads the registers and converts units.
 
 ## Records and the store
 `record_t` (in `store.h`): the `reading_t`, the `fsm_state_t` at that tick,
@@ -104,31 +123,49 @@ and the `uint32_t` status word. Key: humidity rounded down to a whole
 percent.
 
 ### The tree
-<!-- TODO (you): how is the tree built? Where do nodes come from, and why no
-     malloc? What decides left or right? What is the most it can hold, and
-     what happens after that? -->
+The tree lives in store.c. Nodes come from a fixed pool, nodes[STORE_CAP],
+inside struct store; there is no malloc. record_compare decides left or right:
+a smaller key goes left, a larger key goes right, an equal key shares the
+node. The key is humidity floored to a whole percent, so there are at most
+about 101 nodes. The store holds 1024 records (STORE_CAP); after that
+store_insert returns -1 and main prints an error and exits 1.
 
 ### Duplicate keys
-<!-- TODO (you): which of the three options (count / list / tie-break) did
-     you pick, and why? Where does a new record with an existing key go, and
-     what order does that keep? How does find return all of them? What is the
-     weakness left, and why didn't you fix it? -->
+A list per node. There is one node per key and each node has a linked list of
+its records. A new record is appended at the end (last), so each list stays in
+tick order. store_find goes to the node and visits the whole list. A count
+wouldn't do, because the report needs each reading's timestamp and
+temperature. Weakness left: a key with many readings has a long list and find
+walks all of it. I didn't fix it because humidity is floored to a whole
+percent, so there are few distinct keys and the lists are bounded by the 1024
+cap.
 
 ## The aux array
-<!-- TODO (you): what aux stores, its starting capacity and how it grows. -->
+aux stores the humidity values (floats) in a heap array. It starts with room
+for 4 (AUX_START) and doubles with realloc when full.
 
 ### How it stays sorted, and why
-<!-- TODO (you): sorted on every insert or sorted once? How does aux_add find
-     the spot (upper_bound) and make room? Why this choice for this device
-     (hint: when is the data read, and how often)? -->
+Sorted once, at the end. aux_add appends in O(1) and main calls aux_sort once
+after the loop, so n adds cost O(n) plus one O(n log n) sort. Keeping it
+sorted for every insert would shift up to n values every add, O(n^2) in total.
+aux is only read once, at the end of a run, so there is no reason to keep it
+sorted between adds. What I give up: the array can't be searched until
+aux_sort has run.
 
 ## Report
-<!-- TODO (you): the exact definition. Answer each:
-     - which readings count: is t0 included? t1?
-     - in what order are they printed?
-     - what one printed line looks like (give an example)
-     - what prints when nothing falls in the window
-     - what happens if t0 is after t1 -->
+Both t0 and t1 are included (t0 <= timestamp <= t1). Readings print in time
+order, oldest first. One printed line (from `scenarios/report.txt`):
+
+```
+2026-10-06 08:00:02  AUTHORIZED   24.5 C   48.5 %RH
+```
+
+If nothing falls in the window it prints `report: no readings in the window`.
+If t0 is after t1 it prints `report: t0 is after t1, nothing to report`.
+
+`report_collect` gets the window from `store_between`, which binary searches
+the records in the order they were inserted (time order) and reads forward to
+t1. The tree is ordered by humidity, so it plays no part in the report.
 
 
 ## Status word
@@ -197,19 +234,41 @@ Transitions table: 9 arrows, 13 transitions. Every (state, event) pair not
 drawn stays in the same state with action NONE.
 
 ## 2038
-<!-- TODO (you): answer each:
-     - largest signed 32-bit time_t, and the date it means
-     - one second later: what number, and what date
-     - what your trace timestamps (clock_format) would show
-     - what that does to the report's t0..t1 window
-     - why it doesn't happen on our machine (sizeof(time_t)) -->
+Largest signed 32-bit time_t: 2147483647, which is 2038-01-19 03:14:07 UTC.
+One second later it wraps to -2147483648, which is 1901-12-13 20:45:52 UTC.
+clock_format would print 1901-12-13 20:45:52 for that tick. A report window
+that crosses the wrap breaks, because the later timestamps are now smaller
+than t0. It doesn't happen on our machine because sizeof(time_t) is 8 (64
+bits), which lasts about 292 billion years.
 
 ## The states we were given
-<!-- TODO (you): one paragraph, defend OR criticize the 5 states.
-     Ideas: is PAUSED doing two jobs (let go vs too hot)? Would a
-     CANCELLED state help? Does COMPLETE earn its place? -->
+I would keep the five states but criticize PAUSED. It does two jobs: the
+customer letting go of the trigger, and the fuel being too hot. The SPEC
+needed extra rules (a too-hot flag, a trigger held back until it is cool, a
+timeout that doesn't count) to tell them apart. A separate VAPOR_HOLD state
+would remove those special cases. COMPLETE earns its place: it shows the final
+amount for 5 ticks before returning to IDLE.
 
 ## Sorted array vs. an alternative
-<!-- TODO (you): one paragraph. Pick one alternative from the reading
-     (e.g. unsorted array, linked list, BST). Cost of insert, find, and
-     count_above for each, in big-O, and which wins for this device. -->
+My `aux` is a sorted dynamic array with binary search (append, sort once at
+the end, then search). The alternative is an unsorted array. With the unsorted
+array, insert is O(1), find is O(n) and `count_above` is O(n). With mine,
+append is O(1), the one sort is O(n log n), and then find and `count_above`
+are O(log n). For this device the data is written every tick and queried once
+at the end. For a single query, an unsorted scan, O(n), is cheaper than
+sorting first, O(n log n). With several queries the sorted array wins. I chose
+the sorted array because the assignment asks for binary search, and because a
+real device would answer many questions.
+
+## Known limits
+- The store holds 1024 records (`STORE_CAP`). The 1025th makes `store_insert`
+  return -1, and `main` prints an error and exits 1. Fix: a growing store
+  with index links instead of pointers.
+- `store_between` binary searches `entries[]` by timestamp, so it is only
+  right because `main` inserts one record per tick, in time order. Records
+  that could arrive out of order would need a sort first. (The first version
+  of the report walked every record and sorted the window: O(n + m^2).)
+- `aux` is sorted once at the end, not on every insert, so `aux_find` and
+  `aux_count_above` are only valid after `aux_sort`.
+- A key with many readings has a long list. `store_find` visits all of them,
+  which it has to do anyway.
