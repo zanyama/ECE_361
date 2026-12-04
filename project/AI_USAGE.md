@@ -14,6 +14,13 @@ checked my code against its own scratch version and ran the tests and
 AddressSanitizer before we moved on. If I was especially stuck on a function, it showed me the whole function and I typed it in myself, so I
 could go through it line by line.
 
+For the last round of changes (12-04), Claude made an HTML page with one item
+per to-do. Each item showed the code as it was, multiple-choice questions, and
+a starter text filled in from my picks. I picked the answers and edited the
+text, the page checked each one with a quick Claude call, and then Claude
+checked it again and put it in the files. In those items the starter code
+(with its blanks) came from Claude, and I chose what went in the blanks.
+
 ## What Claude wrote
 
 **Headers and skeletons** (Claude wrote the interface and a skeleton with
@@ -38,6 +45,54 @@ TODO steps; I wrote the function bodies):
   `midnight.txt`, and every file in `scenarios/expected/`.
 - `tests/regress.sh` and `tests/run_all.sh`
 - a first draft of this file, which I then edited
+- the 11-30 hardening in `main.c`, after Claude reviewed the code and I
+  asked it to make the fixes: `parse_time` (rejects `--report` arguments
+  that aren't numbers), `exit_code` (a failure in the loop stops the run
+  but still frees the store and aux), checks on `store_insert`, `aux_add`
+  and both register writes, and the `pump_t` initializer with named fields.
+  The bug it found: when the store was full (1024 readings), `main` ignored
+  `store_insert`'s -1, and later readings were silently lost
+- the hot-card fix in `run_events`: a card swiped while already too hot
+  stayed AUTHORIZED, because TEMP_HIGH only fires when the temperature
+  crosses 45.0 C. Now `run_events` sends TEMP_HIGH after the card, so the
+  sale goes to PAUSED. Also `scenarios/hot_card.txt` and its expected trace
+- the nan/inf check in `scenario.c`
+- the `make asan` target in the `Makefile`
+- removing the leftover skeleton comments in `main.c`, `aux.c`, `report.c`
+  and `fsm.c`
+- `store.c` version 2 (12-01, on request): one tree node per key, each
+  with a linked list of its records, so steady humidity no longer makes
+  one long branch (height 1 instead of 1024). My first tree (one node per
+  record, equal keys right) is in git history (21cf496). Also the new
+  store tests (1024 same key, full store, 3 keys x 30 incl. order checks),
+  insert ordering through `record_compare` (after `/code-review` flagged it),
+  and the `store.h` comments
+- the design of the first report: walk every record with `store_walk`, keep
+  the ones in the window, sort them by time. It cost O(n + m^2), and Claude
+  did not flag that in its reviews
+- the 12-04 changes, where Claude drafted the starter code and I chose the
+  values for the blanks (for example `a->count` as the next free slot, the
+  arguments to `qsort`, where the `aux_sort` call goes, `lo = mid + 1`,
+  `hi = mid`, and the `<= t1` test); Claude then put the checked code into
+  the files:
+  - `aux_add` now only appends and `aux_sort` sorts once, after the loop
+    (`aux.h`, `aux.c`, `main.c`)
+  - `store_between`, a binary search over the records in time order
+    (`store.h`, `store.c`), and `report_collect` rewritten to use it
+    (`report.c`; `sort_by_time` and `keep_if_in_window` are gone)
+- the tests for those changes: the `aux_sort` calls and new tests in
+  `tests/test_aux.c`, and the 12 `store_between` tests in
+  `tests/test_store.c`. I wrote the list of cases; Claude wrote the code
+- in `SPEC.md`: the state machine drawing, the State and Event columns of
+  the transition table, and the section headings with TODO questions
+  that I answered. Also the starter text for the sections I answered on
+  12-04 (action list, timers, unexpected input, card while too hot, trigger
+  held, event code, tree, duplicate keys, aux, sort once, report, 2038,
+  states, sorted array vs. an alternative). I picked the options and edited
+  the text, and Claude put it in. Claude changed three things in my
+  answers: the report example line, the first bullet of "Known limits" (the
+  report is no longer O(n + m^2)), and it turned my list in "Sorted array
+  vs. an alternative" into one paragraph
 
 ## What I wrote
 
@@ -46,16 +101,21 @@ TODO steps; I wrote the function bodies):
 - `status.h`, `status.c` and `tests/test_status.c`, and the status word
   layout in `SPEC.md`
 - `clock.c`
-- the bodies of `aux.c` and `report.c`
-- `store.c`: find, walk, height, and the tree (a node pool inside
-  `struct store`; equal keys go right). Claude walked me through the tree
-  step by step.
+- the bodies of `aux.c` and `report.c` as they were before 12-04
+- `store.c` version 1: find, walk, height, and the first tree (a node pool
+  inside `struct store`; one node per record, equal keys go right). Claude
+  walked me through it step by step. Version 2 (one node per key) is
+  Claude's, above.
 - the loop and function bodies in `main.c`
 - `sensor.h`, `sensor.c` and `tests/test_sensor.c`
 - `scenario.c/.h` and `panel.c/.h`, copied from my HW6; `bits.c/.h`, copied
   from my HW1
 - `scenarios/normal_sale.txt`
-- `SPEC.md`
+- `SPEC.md`: the Next state and Action columns of the transition table,
+  the status word section, and the first Decisions (card during pumping,
+  trigger while paused, hang-up and timeout while authorized or paused,
+  TEMP_HIGH while authorized). For the sections Claude drafted on 12-04 (see
+  above), I chose the options and edited the text
 
 ## One thing the tool got wrong
 
@@ -64,8 +124,20 @@ against its own reference run, it reported that the design was right. But
 in that design COMPLETE lasted 5 ticks after LIMIT_REACHED and only 4
 after HANG_UP. The tick where the pump entered COMPLETE counted toward the
 5-tick timer in one path and not in the other. Neither of us caught it at
-first; I found it while reading traces. The fix was to count a timer tick
+first; it showed up when I ran the scenarios and looked at the output. The fix was to count a timer tick
 only when the state at the end of the tick is the same as the state at the
 start. Now COMPLETE is always 5 ticks and the AUTHORIZED timeout is exactly
 60. What I learned: a reference that agrees with you isn't proof. I had to
 check the trace against the rule myself.
+
+A second one: Claude's first review of my code said the event logic was
+fine. Only a later pass, testing a card swiped while it was already hot,
+found that the sale stayed AUTHORIZED and timed out, against my own SPEC
+decisions. The scenarios we had never started a sale while it was hot.
+
+A third one: the first report design walked every record and sorted the
+window, which costs O(n + m^2). Two `/code-review` passes said the report
+was correct and did not question the cost, because they checked for wrong
+answers and not for design. It came up when I was quizzed on the code. The
+fix is `store_between`, which reads the records in time order with a binary
+search.
