@@ -14,6 +14,7 @@ struct aux {
     float *data;        /* the values on the heap, smallest first */
     size_t count;       /* values held; also the index of the next free slot */
     size_t capacity;    /* room in data right now; it doubles when full */
+    int sorted;         /* 1 if data is in order; aux_add clears it, aux_sort sets it */
 };
 
 /* the index of the first value that is > v, or count if there is none.
@@ -58,6 +59,7 @@ aux_t *aux_create(void) {
     /* empty, with room for AUX_START */
     a->count = 0;
     a->capacity = AUX_START;
+    a->sorted = 1;      /* an empty array is in order */
 
     return a;
 }
@@ -95,6 +97,7 @@ int aux_add(aux_t *a, float v) {
 
     a->data[a->count] = v;     /* the next free slot */
     a->count++;                /* one more value held */
+    a->sorted = 0;             /* the new value may be out of order */
 
     return 0;
 }
@@ -112,11 +115,15 @@ void aux_sort(aux_t *a) {
         return;
     }
     qsort(a->data, a->count, sizeof *a->data, compare_float);
+    a->sorted = 1;
 }
 
-int aux_find(const aux_t *a, float v, size_t *index) {
+int aux_find(aux_t *a, float v, size_t *index) {
     if (a == NULL || a->count == 0) {
         return -1;
+    }
+    if (!a->sorted) {
+        aux_sort(a);    /* binary search needs order; sorts at most once per batch of adds */
     }
     size_t lo = 0;
     size_t hi = a->count;
@@ -143,9 +150,12 @@ int aux_find(const aux_t *a, float v, size_t *index) {
    return -1;
 }
 
-size_t aux_count_above(const aux_t *a, float threshold) {
+size_t aux_count_above(aux_t *a, float threshold) {
     if (a == NULL) {
         return 0;
+    }
+    if (!a->sorted) {
+        aux_sort(a);
     }
 
     return a->count - upper_bound(a, threshold);

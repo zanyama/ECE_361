@@ -212,6 +212,35 @@ static void test_sort(void) {
     aux_destroy(a);
 }
 
+/* find and count_above sort by themselves when an add came after the last sort */
+static void test_lazy_sort(void) {
+    aux_t *a = aux_create();
+    size_t idx;
+    float v;
+
+    aux_add(a, 80.0f);
+    aux_add(a, 20.0f);
+    aux_add(a, 50.0f);
+
+    /* no aux_sort call: the queries must still be right */
+    check_int("lazy: above 40 is 2",           (int)aux_count_above(a, 40.0f), 2);
+    check_int("lazy: find 20 works",           aux_find(a, 20.0f, &idx), 0);
+    check_int("lazy: 20 is at index 0",        (int)idx, 0);
+    check_int("lazy: now sorted",              is_sorted(a), 1);
+
+    /* a late add after the array was sorted: the flag must be cleared again */
+    aux_add(a, 10.0f);
+    check_int("lazy: find 10 after a late add", aux_find(a, 10.0f, &idx), 0);
+    check_int("lazy: 10 is at index 0",        (int)idx, 0);
+    aux_get(a, 0, &v);
+    check_int("lazy: index 0 holds 10",        v == 10.0f, 1);
+
+    aux_add(a, 90.0f);
+    check_int("lazy: above 40 is 3 after another add", (int)aux_count_above(a, 40.0f), 3);
+
+    aux_destroy(a);
+}
+
 int main(void) {
     test_empty();
     test_grow_and_sort();
@@ -220,6 +249,7 @@ int main(void) {
     test_many();
     test_append_order();
     test_sort();
+    test_lazy_sort();
 
     printf("\n%d of %d tests passed\n", total - failures, total);
     return failures ? 1 : 0;

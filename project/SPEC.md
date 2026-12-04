@@ -149,8 +149,11 @@ Sorted once, at the end. aux_add appends in O(1) and main calls aux_sort once
 after the loop, so n adds cost O(n) plus one O(n log n) sort. Keeping it
 sorted for every insert would shift up to n values every add, O(n^2) in total.
 aux is only read once, at the end of a run, so there is no reason to keep it
-sorted between adds. What I give up: the array can't be searched until
-aux_sort has run.
+sorted between adds. A flag in the struct tracks it: aux_add clears it,
+aux_sort sets it. aux_find and aux_count_above check the flag and sort first
+if it is clear, so a search can't read an unsorted array. That check is O(1),
+and the sort happens at most once per batch of adds. What I give up: the first
+search after an add pays for the sort. aux_get never sorts.
 
 ## Report
 Both t0 and t1 are included (t0 <= timestamp <= t1). Readings print in time
@@ -268,7 +271,9 @@ real device would answer many questions.
   right because `main` inserts one record per tick, in time order. Records
   that could arrive out of order would need a sort first. (The first version
   of the report walked every record and sorted the window: O(n + m^2).)
-- `aux` is sorted once at the end, not on every insert, so `aux_find` and
-  `aux_count_above` are only valid after `aux_sort`.
+- `aux` is sorted once at the end, not on every insert. `aux_find` and
+  `aux_count_above` sort first if an add came after the last sort (a flag
+  says so), but `aux_get` does not: before `aux_sort`, index 0 is the first
+  value added.
 - A key with many readings has a long list. `store_find` visits all of them,
   which it has to do anyway.

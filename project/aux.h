@@ -33,27 +33,29 @@ int     aux_add(aux_t *a, float v);
 
 /* Takes:   an array from aux_create, or NULL.
  * Returns: nothing. Sorts the values in place, smallest first: O(n log n).
- *          NULL does nothing. */
+ *          NULL does nothing. Calling it is optional for aux_find and
+ *          aux_count_above: they sort first if an aux_add came after the last
+ *          sort. aux_get does not, so call it before reading by index. */
 void    aux_sort(aux_t *a);
 
 /* Takes:   an array, a value to look for, and where to put its index (may be NULL).
  * Returns: 0 if v is in the array, storing one index where it sits in *index;
  *          -1 if it isn't, or a is NULL or empty, and *index is unchanged.
- *          Binary search: O(log n).
- * Assumes: aux_sort was called after the last aux_add. Before that, the search
- *          can miss a value that is in the array. */
-int     aux_find(const aux_t *a, float v, size_t *index);
+ *          Binary search: O(log n). If an aux_add came after the last sort,
+ *          it sorts first (once; later calls skip it), so it is not const. */
+int     aux_find(aux_t *a, float v, size_t *index);
 
 /* Takes:   an array and a threshold.
  * Returns: how many values are strictly greater than threshold; 0 for NULL.
- *          Binary search: O(log n).
- * Assumes: aux_sort was called after the last aux_add. */
-size_t  aux_count_above(const aux_t *a, float threshold);
+ *          Binary search: O(log n). Sorts first if an aux_add came after the
+ *          last sort, so it is not const. */
+size_t  aux_count_above(aux_t *a, float threshold);
 
 /* Takes:   an array, an index, and where to put the value.
- * Returns: 0 and stores the value at index i in *v (0 = smallest after aux_sort);
+ * Returns: 0 and stores the value at index i in *v;
  *          -1 if a or v is NULL or i is out of range, and *v is unchanged.
- * Assumes: aux_sort was called after the last aux_add if "smallest" matters. */
+ *          It reads the array as it is: 0 is the smallest only after aux_sort,
+ *          and before that it is the first value added. It never sorts. */
 int     aux_get(const aux_t *a, size_t i, float *v);
 
 /* Takes:   an array.
