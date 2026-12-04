@@ -1,6 +1,9 @@
-/* copied from HW06; the nan/inf check is by Claude (11-30) */
+/* copied from HW06. By Claude: the nan/inf check (11-30); on 12-04 the
+ * checks for trailing junk, a second start, a line too long, a tick or start
+ * out of range, and the "from" index in scenario_at */
 #include "scenario.h"
 #include <stdio.h>
+#include <string.h>   /* strchr */
 #include <math.h>     /* isfinite */
 
 // index of the line in effect, at this tick. The caller passes the answer
@@ -9,10 +12,11 @@
 // O(ticks * lines)
 int scenario_at(const scenario_t *scenario, int tick, int from) {
 
-    // line 0 is tick 0 (load checks it), so its always in effect;
-    // a bad "from" starts over at the top
+    // line 0 is tick 0 (load checks it), so its always in effect.
+    // "from" is only a head start if it is a real line at or before this
+    // tick; otherwise start over at the top
     int answer = 0;
-    if (from > 0 && from < scenario->num_lines) {
+    if (from > 0 && from < scenario->num_lines && scenario->lines[from].tick <= tick) {
         answer = from;
     }
 
@@ -55,6 +59,14 @@ int scenario_load(const char *file, scenario_t *scenario) {
         line_num ++;
         char first;
         long long value;
+        int used = 0;   // characters read so far, set by %n
+
+        // no '\n' and not the end of the file: the line didn't fit in buff,
+        // and the rest of it would be read as a new line. bad line, stop
+        if (strchr(buff, '\n') == NULL && !feof(reading)) {
+            result = line_num;
+            break;
+        }
 
         // blank: skip
         if (sscanf(buff, " %c", &first) != 1)
@@ -65,9 +77,17 @@ int scenario_load(const char *file, scenario_t *scenario) {
             continue;
 
         // start line: log its value and indicate that we've seen it
-        if (sscanf(buff, " start %lld", &value) == 1) {
+        if (sscanf(buff, " start %lld %n", &value, &used) == 1) {
             // a second start line is a bad line, not a quiet change of the start
             if (have_start) {
+                result = line_num;
+                break;
+            }
+            // anything after the number except a # comment ("17912736OO"
+            // would load as 17912736), or a start outside 1970..9999: bad
+            // line, stop
+            if ((buff[used] != '\0' && buff[used] != '#') ||
+                value < 0 || value > SCENARIO_MAX_START) {
                 result = line_num;
                 break;
             }
@@ -79,9 +99,8 @@ int scenario_load(const char *file, scenario_t *scenario) {
         else {
             unsigned int sw;
             float temp, rh;
-            int tick;
-            int used = 0;   // characters read so far, set by %n
-            int n = sscanf(buff, "%d %f %f %x %n", &tick, &temp, &rh, &sw, &used);
+            long long tick;    // read wide, then checked: %d overflows silently
+            int n = sscanf(buff, "%lld %f %f %x %n", &tick, &temp, &rh, &sw, &used);
 
             // not enough fields: bad line, stop
             if (n != 4) {
@@ -99,6 +118,13 @@ int scenario_load(const char *file, scenario_t *scenario) {
             // temp or rh is not a real number ("nan", "inf"): bad line, stop.
             // %f accepts them, and the sensor would read nan as -50.0 C (cool)
             if (!isfinite(temp) || !isfinite(rh)) {
+                result = line_num;
+                break;
+            }
+
+            // tick out of range (negative, or past SCENARIO_MAX_TICK, which
+            // also catches a number too big for an int): bad line, stop
+            if (tick < 0 || tick > SCENARIO_MAX_TICK) {
                 result = line_num;
                 break;
             }
@@ -130,7 +156,7 @@ int scenario_load(const char *file, scenario_t *scenario) {
             // passed each check: fill the next free slot, then count it
             scenario_line_t *slot = &scenario->lines[scenario->num_lines];
 
-            slot->tick = tick;
+            slot->tick = (int) tick;
             slot->temp_c = temp;
             slot->rh_pct = rh;
             slot->switches = sw;

@@ -7,8 +7,9 @@
  * different keys came in (at most 101, for 0..100 %RH).
  *
  * The records and the nodes live in two arrays on the heap (entries[] and
- * nodes[]) that start with room for STORE_START and double with realloc when
- * full, like aux. Because realloc can move an array, the links between
+ * nodes[]). entries[] starts with room for STORE_START records and nodes[]
+ * with room for NODE_START keys; each doubles with realloc when it is full,
+ * like aux. Because realloc can move an array, the links between
  * entries and nodes are INDEXES into those arrays (-1 for none), never
  * pointers: an index is still right after the block moves. (12-04, on
  * request; before that both arrays were fixed at 1024 and had no malloc.)
@@ -23,8 +24,9 @@
 #include "store.h"
 
 #define STORE_MAX   2       /* stores that can exist at the same time */
-#define STORE_START 64      /* records (and keys) a new store has room for;
-                               it doubles when full */
+#define STORE_START 64      /* records a new store has room for; doubles when full */
+#define NODE_START  16      /* keys a new store has room for; doubles when full
+                               (there are only about 101 keys, 0..100 %RH) */
 #define NONE        (-1)    /* "no entry" / "no node" in a link */
 
 /* one record, and the index of the next record with the same key (NONE at the end) */
@@ -46,7 +48,8 @@ struct node {
 struct store {
     struct entry *entries;            /* on the heap: one per record */
     struct node  *nodes;              /* on the heap: one per key; never more keys than records */
-    int cap;                          /* room in BOTH arrays right now; doubles when full */
+    int cap;                          /* room in entries[] right now; doubles when full */
+    int node_cap;                     /* room in nodes[] right now; doubles when full */
     int n;                            /* records in use: entries[0..n-1] */
     int n_nodes;                      /* keys in use:    nodes[0..n_nodes-1] */
     int in_use;                       /* 1 if handed out, 0 if free */
@@ -75,7 +78,7 @@ store_t *store_create(void) {
         if (!pool[i].in_use) {
             /* room for STORE_START records and keys */
             struct entry *e = malloc(STORE_START * sizeof *e);
-            struct node *nd = malloc(STORE_START * sizeof *nd);
+            struct node *nd = malloc(NODE_START * sizeof *nd);
 
             /* one worked and the other didn't: give back what worked */
             if (e == NULL || nd == NULL) {
@@ -87,6 +90,7 @@ store_t *store_create(void) {
             pool[i].entries = e;
             pool[i].nodes = nd;
             pool[i].cap = STORE_START;
+            pool[i].node_cap = NODE_START;
             pool[i].in_use = 1;
             pool[i].n = 0;
             pool[i].n_nodes = 0;
@@ -98,7 +102,8 @@ store_t *store_create(void) {
 }
 
 void store_destroy(store_t *s) {
-    if (s == NULL) {
+    // NULL, or already given back: nothing to free (freeing twice would crash)
+    if (s == NULL || !s->in_use) {
         return;
     }
 
@@ -107,6 +112,7 @@ void store_destroy(store_t *s) {
     s->entries = NULL;
     s->nodes = NULL;
     s->cap = 0;
+    s->node_cap = 0;
     s->in_use = 0;
     s->n = 0;
     s->n_nodes = 0;
@@ -114,8 +120,7 @@ void store_destroy(store_t *s) {
 }
 
 /* takes the next free node for this key, with an empty list, and returns its
- * index. Never fails: there are never more keys than records, and store_insert
- * made room for the record first. */
+ * index. Never fails: store_insert made room in nodes[] first. */
 static int new_node(store_t *s, int key) {
     int idx = s->n_nodes;
     s->n_nodes++;
@@ -128,33 +133,53 @@ static int new_node(store_t *s, int key) {
     return idx;
 }
 
-/* doubles the room in both arrays. Returns 0, or -1 if memory ran out (the
- * store is still good and has the room it had). */
-static int grow(store_t *s) {
-    if (s->cap > INT_MAX / 2) {
+/* the room an array should grow to: start if it has none, else double.
+ * Returns -1 if doubling would overflow an int. */
+static int next_cap(int cap, int start) {
+    if (cap == 0) {
+        return start;
+    }
+    if (cap > INT_MAX / 2) {
         return -1;
     }
-    int new_cap = s->cap * 2;
+    return cap * 2;
+}
 
-    /* realloc into second pointers: on failure the old blocks are still ours */
-    struct entry *e = realloc(s->entries, (size_t)new_cap * sizeof *e);
-    if (e == NULL) {
+/* doubles the room in entries[]. Returns 0, or -1 if memory ran out (the
+ * array and cap are then as they were). */
+static int grow_entries(store_t *s) {
+    int new_cap = next_cap(s->cap, STORE_START);
+    if (new_cap < 0) {
         return -1;
     }
-    s->entries = e;     /* the old block may be gone: keep the new pointer now */
-
-    struct node *nd = realloc(s->nodes, (size_t)new_cap * sizeof *nd);
-    if (nd == NULL) {
-        return -1;      /* entries is bigger than cap says: harmless */
+    /* realloc into a second pointer: on failure the old block is still ours */
+    struct entry *bigger = realloc(s->entries, (size_t)new_cap * sizeof *bigger);
+    if (bigger == NULL) {
+        return -1;
     }
-    s->nodes = nd;
-
+    s->entries = bigger;
     s->cap = new_cap;
     return 0;
 }
 
+/* the same for nodes[] */
+static int grow_nodes(store_t *s) {
+    int new_cap = next_cap(s->node_cap, NODE_START);
+    if (new_cap < 0) {
+        return -1;
+    }
+    struct node *bigger = realloc(s->nodes, (size_t)new_cap * sizeof *bigger);
+    if (bigger == NULL) {
+        return -1;
+    }
+    s->nodes = bigger;
+    s->node_cap = new_cap;
+    return 0;
+}
+
 int store_insert(store_t *s, const record_t *r) {
-    if (s == NULL || r == NULL) {
+    // a store that was destroyed has no arrays: refuse it
+    if (s == NULL || r == NULL || !s->in_use) {
         return -1;
     }
 
@@ -165,8 +190,13 @@ int store_insert(store_t *s, const record_t *r) {
     }
 
     // full: double the room first. Nothing has changed yet, so a failure
-    // here leaves the store as it was
-    if (s->n == s->cap && grow(s) != 0) {
+    // here leaves the store as it was. nodes[] grows on its own, only when
+    // it is full (this insert may not even need a new node, but checking
+    // that would take a search; it happens at most 3 times, 16 -> 128)
+    if (s->n == s->cap && grow_entries(s) != 0) {
+        return -1;
+    }
+    if (s->n_nodes == s->node_cap && grow_nodes(s) != 0) {
         return -1;
     }
 

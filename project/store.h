@@ -53,7 +53,10 @@ typedef void (*store_visit_t)(const record_t *r, void *ctx);
 /* store_create: a new, empty store, or NULL if none is free or memory runs out */
 store_t *store_create(void);
 
-/* store_destroy: gives the store back and frees its arrays; NULL does nothing */
+/* store_destroy: gives the store back and frees its arrays; NULL, or a store
+   already given back, does nothing. After this, s must not be used again:
+   store_insert refuses it, but if store_create has handed the same slot out
+   again, s now IS that new store. */
 void store_destroy(store_t *s);
 
 /*

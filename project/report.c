@@ -3,9 +3,11 @@
  * so there is nothing to sort.
  *
  * Skeleton by Claude (the ctx struct, the signatures, the steps); the
- * bodies are mine. The first design (walk every record, keep the ones in
- * the window, insertion-sort them) was Claude's; the version below uses
- * store_between and is mine. */
+ * bodies were mine. The first design (walk every record, keep the ones in
+ * the window, insertion-sort them) was Claude's. On 12-04 report_collect
+ * moved to store_between (Claude's starter code, my choices in the blanks);
+ * Claude then wrote print_one and the report_print that prints as it reads,
+ * and made report_collect return the whole count. */
 
 #include "report.h"
 #include "clock.h"      /* clock_format, CLOCK_BUF_SIZE */
@@ -19,13 +21,14 @@ typedef struct {
     int      n;         /* how many kept so far */
 } window_t;
 
-/* copies r into the window's array if there is still room */
+/* copies r into the window's array if there is still room; counts it either
+   way, so the caller can tell if some didn't fit */
 static void keep(const record_t *r, void *ctx) {
     window_t *w = ctx;
     if (w->n < w->max) {
         w->out[w->n] = *r;
-        w->n++;
     }
+    w->n++;
 }
 
 int report_collect(const store_t *s, time_t t0, time_t t1, record_t *out, int max) {

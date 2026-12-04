@@ -113,6 +113,14 @@ TODO steps; I wrote the function bodies):
   starting index (`main.c` keeps `line_idx`), so a run is O(ticks + lines).
   My draft of the store change on the workbook page said what to change;
   Claude wrote it
+- the fixes from the last `/code-review` (12-04, I asked for all of them):
+  `store_insert` refuses a destroyed store and `store_destroy` doesn't free
+  twice; `nodes[]` grows on its own; `scenario_load` rejects a line too long,
+  a tick out of range, and junk or an out-of-range value on the `start` line;
+  `scenario_at` ignores a `from` after the tick; `clock_format` leaves
+  `XXXX-XX-XX XX:XX:XX` when it fails; `report_collect` returns the whole
+  count; `regress.sh` checks `pump`'s exit code and `run_all.sh` checks each
+  program's; five new `bad_*.txt` scenarios and the new tests
 - the tests for those changes: the `aux_sort` calls and new tests in
   `tests/test_aux.c`, and the 12 `store_between` tests in
   `tests/test_store.c`. I wrote the list of cases; Claude wrote the code

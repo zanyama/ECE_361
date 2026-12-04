@@ -131,8 +131,9 @@ percent.
 
 ### The tree
 The tree lives in store.c. The nodes are in an array on the heap, nodes[], and
-the records in another, entries[]; both start with room for 64 (STORE_START)
-and double with realloc when full, like aux. record_compare decides left or
+the records in another, entries[]. entries[] starts with room for 64
+(STORE_START) and nodes[] for 16 (NODE_START); each doubles with realloc when
+it is full, like aux. record_compare decides left or
 right: a smaller key goes left, a larger key goes right, an equal key shares
 the node. The key is humidity floored to a whole percent, so there are at most
 about 101 nodes. Links between nodes and entries are indexes into the arrays,
@@ -275,34 +276,44 @@ the sorted array because the assignment asks for binary search, and because a
 real device would answer many questions.
 
 ## Known limits
-- The store grows by doubling, so the only limit is memory (and `int` for the
-  count). A run of 2000 ticks, which used to stop at 1024, now works
-  (`long_test.txt`, kept out of git). `report_print` prints as it reads, so
-  a window can hold any number of records.
+- The store grows by doubling (`entries[]` from 64, `nodes[]` from 16, each on
+  its own), so the only limit is memory. A run of 2000 ticks, which used to
+  stop at 1024, now works (`long_test.txt`, kept out of git). `report_print`
+  prints as it reads, so a window can hold any number of records.
+  `report_collect` copies at most `max` but returns the whole count, so a
+  caller can see when some didn't fit.
+- A run is limited to ticks 0..1,000,000 (`SCENARIO_MAX_TICK`, about 11.5
+  days), so a typo in the last tick can't run for hours and fill memory. The
+  store and aux grow with the run's length.
 - `scenario_at` takes the line it found last tick and starts there, so the
-  whole run is O(ticks + lines). Asking it about an earlier tick with a later
-  `from` would skip lines; `main` only moves forward. A scenario file is
-  still limited to 1000 data lines (`SCENARIO_MAX_LINES`), but its ticks can
-  go as far as the `int` lets them.
+  whole run is O(ticks + lines). A `from` that is after the tick is ignored
+  (it starts over), so it is always right, and only fast going forward. A
+  scenario file is limited to 1000 data lines (`SCENARIO_MAX_LINES`).
 - `store_between` binary searches `entries[]` by timestamp, so it is only
-  right because `main` inserts one record per tick, in time order.
-  `store_insert` now enforces it: a record older than the last one is refused
-  (-1); an equal timestamp is fine. Records that could arrive out of order
-  would need a sort first. (The first version
-  of the report walked every record and sorted the window: O(n + m^2).)
+  right because the records are in time order. `store_insert` enforces it: a
+  record older than the last one is refused (-1); an equal timestamp is fine.
+  Records that could arrive out of order would need a sort first. (The first
+  version of the report walked every record and sorted the window:
+  O(n + m^2).)
 - `aux` is sorted once at the end, not on every insert. `aux_find` and
   `aux_count_above` sort first if an add came after the last sort (a flag
   says so), but `aux_get` does not: before `aux_sort`, index 0 is the first
   value added.
 - A key with many readings has a long list. `store_find` visits all of them,
   which it has to do anyway.
-- A scenario line longer than 255 characters is read as two pieces by
-  `fgets`, so the second piece is a bad line. The file is rejected, not
-  misread. The `start` value is only checked to be a number, not to be a
-  sensible date.
-- `scenario_load` rejects a data line with anything after the four fields
-  except a `#` comment, and a second `start` line. Both used to load without
-  a word.
-- Error paths are tested through scenario files (`bad_junk.txt`,
-  `bad_two_start.txt`) and the `--report` checks, not with unit tests that
-  force `malloc` or `realloc` to fail.
+- `scenario_load` rejects, as a bad line: a line longer than 254 characters
+  (its tail would otherwise be read as a new line, so a long comment could
+  hide a data line), anything after the fields but a `#` comment (on data
+  lines and the `start` line), a second `start` line, a tick below 0 or above
+  `SCENARIO_MAX_TICK` (so a number too big for an `int` can't wrap), and a
+  `start` outside 1970..9999 (so its dates print and `start + tick` can't
+  overflow). Each has a `scenarios/bad_*.txt`.
+- If a time can't be printed, the trace and the report show
+  `XXXX-XX-XX XX:XX:XX` instead of garbage.
+- A store must not be used after `store_destroy`. `store_insert` refuses it
+  and a second destroy does nothing, but if `store_create` has handed the
+  slot out again, the old pointer is the new store.
+- Error paths are tested through scenario files (`scenarios/bad_*.txt`,
+  which must make `pump` exit 1; `regress.sh` checks the exit code) and the
+  `--report` checks, not with unit tests that force `malloc` or `realloc` to
+  fail.

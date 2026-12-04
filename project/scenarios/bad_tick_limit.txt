@@ -1,0 +1,5 @@
+# a last tick past SCENARIO_MAX_TICK (1000000): a typo for 100 would
+# otherwise run 100 million ticks
+start 1791273600
+0 25.0 50.0 0x0
+100000000 25.0 50.0 0x0

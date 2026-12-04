@@ -1,0 +1,1 @@
+scenarios/bad_big_tick.txt: bad line 4

@@ -6,6 +6,8 @@
 #include <time.h>
 
 #define SCENARIO_MAX_LINES 1000
+#define SCENARIO_MAX_TICK  1000000          /* about 11.5 days at 1 s a tick */
+#define SCENARIO_MAX_START 253402300799LL   /* 9999-12-31 23:59:59 UTC */
 
 /*
 scenario: loads a scenario file and finds the line in force at each tick
@@ -38,7 +40,12 @@ scenario_load: reads a scenario file into *scenario
              the number of the first bad line, counting every line from 1
              bad lines include: no start line, missing field(s), tick not
                                 increasing, more than SCENARIO_MAX_LINES data
-                                lines, first tick not 0, no data lines
+                                lines, first tick not 0, no data lines,
+                                anything after the fields but a # comment,
+                                a second start line, nan or inf, a line
+                                longer than 254 characters, a tick below 0
+                                or above SCENARIO_MAX_TICK, a start below 0
+                                or above SCENARIO_MAX_START
     Assumes: file and scenario are not NULL
 */
 int scenario_load(const char *file, scenario_t *scenario);
@@ -56,9 +63,9 @@ scenario_at: finds the line at a tick value (values hold between lines)
              in costs O(ticks + lines) in total)
     Assumes: scenario was loaded properly (so num_lines >= 1
              and lines[0].tick == 0)
-             tick >= 0, and tick is not smaller than the tick that gave
-             "from" (going back in time with a later "from" skips lines;
-             pass 0 to look anything up from the start)
+             tick >= 0. A "from" whose line is after tick is not used
+             (it starts over at line 0), so any "from" gives the right
+             answer; it is only fast when tick moves forward.
 */
 int scenario_at(const scenario_t *scenario, int tick, int from);
 

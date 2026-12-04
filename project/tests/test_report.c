@@ -58,7 +58,11 @@ static void test_collect(void) {
     check_int("window before the first reading: 0",   report_collect(s, T0 - 100, T0 - 1, out, REPORT_MAX), 0);
     check_int("window after the last reading: 0",     report_collect(s, T0 + 10, T0 + 50, out, REPORT_MAX), 0);
     check_int("t0 after t1: -1",                      report_collect(s, T0 + 6, T0 + 2, out, REPORT_MAX), -1);
-    check_int("max 3: stops at 3",                    report_collect(s, T0, T0 + 9, out, 3), 3);
+    /* room for 3 of 10: copies 3, but says 10, so the caller knows 7 didn't fit */
+    out[3].reading.timestamp = -1;   /* must stay untouched */
+    check_int("max 3: returns all 10 in the window",  report_collect(s, T0, T0 + 9, out, 3), 10);
+    check_int("max 3: the 3rd copied is tick 2",      (int)(out[2].reading.timestamp - T0), 2);
+    check_int("max 3: nothing written past out[2]",   (int)out[3].reading.timestamp, -1);
     check_int("NULL store: -1",                       report_collect(NULL, T0, T0 + 9, out, REPORT_MAX), -1);
     check_int("NULL out: -1",                         report_collect(s, T0, T0 + 9, NULL, REPORT_MAX), -1);
 
@@ -103,12 +107,21 @@ static void test_print(void) {
 /* the store grows past 1024, and report_print has no 1024 limit either */
 static void test_print_big(void) {
     store_t *s = store_create();
+    if (s == NULL) {
+        check_int("print 3000: store_create worked", 0, 1);
+        return;
+    }
     for (int i = 0; i < 3000; i++) {
         record_t r = rec(i, (float)(i % 100), STATE_IDLE);
         store_insert(s, &r);
     }
 
     FILE *f = tmpfile();
+    if (f == NULL) {
+        check_int("print 3000: tmpfile worked", 0, 1);
+        store_destroy(s);
+        return;
+    }
     int got = report_print(s, T0, T0 + 2999, f);
     check_int("print 3000 readings: returns 3000",    got, 3000);
 

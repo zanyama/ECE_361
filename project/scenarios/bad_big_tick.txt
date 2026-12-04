@@ -1,0 +1,4 @@
+# a tick too big for an int (4294967298 used to load as tick 2)
+start 1791273600
+0 25.0 50.0 0x0
+4294967298 25.0 50.0 0x1

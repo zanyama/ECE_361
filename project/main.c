@@ -315,8 +315,9 @@ int main(int argc, char *argv[]) {
             break;
         }
 
-        // the record: a full store (or no memory for aux) stops the run,
-        // instead of losing readings without saying so
+        // the record: if the store or aux can't take it (out of memory, or a
+        // timestamp older than the last one), stop the run instead of losing
+        // readings without saying so
         record_t rec = { r, p.state, status };
         if (failed(store_insert(store, &rec), "store insert (out of memory, or time went backwards?)") ||
             failed(aux_add(aux, r.rh_pct), "aux add")) {

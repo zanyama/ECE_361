@@ -1,3 +1,4 @@
+#include <string.h>   /* strcpy */
 #include "clock.h"
 
 /* timestamp of a tick: start + tick seconds */
@@ -11,6 +12,11 @@ int clock_format(time_t t, char *buf, size_t n) {
    if (buf == NULL || n < CLOCK_BUF_SIZE) {
       return 0;
    }
+
+   // from here on buf is big enough: if anything fails, it says so in buf
+   // (this line and CLOCK_BAD by Claude, 12-04)
+   // instead of holding whatever was there before
+   strcpy(buf, CLOCK_BAD);
 
    struct tm *tm = gmtime(&t);
 

@@ -236,6 +236,16 @@ static void test_growth(void) {
     check_int("grow: older timestamp refused",      store_insert(s, &late), -1);
     check_int("grow: count stays 5000",             store_count(s), 5000);
     store_destroy(s);
+
+    /* a destroyed store has no arrays: insert must refuse it, not write
+       into freed memory, and destroying it twice must not free twice */
+    s = store_create();
+    record_t r = make(50.0f);
+    store_insert(s, &r);
+    store_destroy(s);
+    check_int("destroyed: insert refused",          store_insert(s, &r), -1);
+    check_int("destroyed: count 0",                 store_count(s), 0);
+    store_destroy(s);                               /* must not crash */
 }
 
 /* one node per key (12-01, written by Claude): steady humidity no longer

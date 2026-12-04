@@ -1,0 +1,5 @@
+# a start time past the year 9999: its dates can't be printed, and
+# start + tick could overflow
+start 9223372036854775807
+0 25.0 50.0 0x0
+2 25.0 50.0 0x0

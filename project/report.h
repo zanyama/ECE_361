@@ -17,10 +17,12 @@
 
 /*
 report_collect: copies the records with t0 <= timestamp <= t1 into out,
-                sorted by timestamp (the store keeps them by humidity)
+                oldest first, at most max of them
 
     Takes:   a store, the window, an array, and how many it holds
-    Returns: how many were copied (0 if none fall in the window);
+    Returns: how many records are in the window (0 if none), even if that is
+             more than max: then only the first max were copied, and the
+             caller can see that from the return value being > max.
              -1 if s or out is NULL, or t0 is after t1
 */
 int report_collect(const store_t *s, time_t t0, time_t t1, record_t *out, int max);
