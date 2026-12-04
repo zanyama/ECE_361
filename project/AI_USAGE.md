@@ -80,6 +80,16 @@ TODO steps; I wrote the function bodies):
   - `store_between`, a binary search over the records in time order
     (`store.h`, `store.c`), and `report_collect` rewritten to use it
     (`report.c`; `sort_by_time` and `keep_if_in_window` are gone)
+- `aux_find` and `aux_count_above` sort first if an add came after the last
+  sort (12-04, on request): a `sorted` flag in `struct aux` that `aux_add`
+  clears and `aux_sort` sets, and `test_lazy_sort`. I asked whether they
+  should check; Claude suggested the flag instead of scanning the array, and
+  I chose to have them sort by themselves. `aux_get` still never sorts,
+  because two tests read the append order through it
+- two tests from the code review (12-04): the count after 2 inserts in
+  `tests/test_store.c`, and a loop in `tests/test_fsm.c` that checks every
+  `fsm_table` cell is filled in. Claude wrote them because I couldn't run
+  them from where I was
 - the tests for those changes: the `aux_sort` calls and new tests in
   `tests/test_aux.c`, and the 12 `store_between` tests in
   `tests/test_store.c`. I wrote the list of cases; Claude wrote the code

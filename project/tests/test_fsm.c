@@ -55,6 +55,20 @@ int main(void) {
     check_step("PAUSED+TEMP_OK",          STATE_PAUSED,     EVENT_TEMP_OK,       STATE_PAUSED,     ACTION_NONE);
     check_step("COMPLETE+DONE_TIMEOUT",   STATE_COMPLETE,   EVENT_DONE_TIMEOUT,  STATE_IDLE,       ACTION_NONE);
 
+    /* every cell of the table is filled in: a real action and a real next
+       state (an unfilled cell is {STATE_IDLE, ACTION_UNDEFINED}) */
+    int unfilled = 0;
+    for (int st = 0; st < STATE_COUNT; st++) {
+        for (int ev = 0; ev < EVENT_COUNT; ev++) {
+            fsm_transition_t t = fsm_table[st][ev];
+            if (t.action == ACTION_UNDEFINED || t.action >= ACTION_COUNT || t.next >= STATE_COUNT) {
+                printf("  unfilled cell: state %d, event %d\n", st, ev);
+                unfilled++;
+            }
+        }
+    }
+    check_int("table: no unfilled cells", unfilled, 0);
+
     /* fsm_state_name (tests by Claude) */
     check_int("name: IDLE",       strcmp(fsm_state_name(STATE_IDLE), "IDLE"), 0);
     check_int("name: AUTHORIZED", strcmp(fsm_state_name(STATE_AUTHORIZED), "AUTHORIZED"), 0);

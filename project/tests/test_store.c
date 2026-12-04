@@ -341,7 +341,11 @@ int main(void) {
     check_int("insert", store_insert(s, &a), 0);
     check_int("1 insert: count", store_count(s), 1);
 
-    for (int i = 0; i < 99; i++) {
+    a = make(49.0f);
+    store_insert(s, &a);
+    check_int("2 inserts: count", store_count(s), 2);
+
+    for (int i = 0; i < 98; i++) {
         a = make(99.0f - i);
         store_insert(s, &a);
     }
