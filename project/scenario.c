@@ -1,6 +1,9 @@
-/* copied from HW06. By Claude: the nan/inf check (11-30); on 12-04 the
- * checks for trailing junk, a second start, a line too long, a tick or start
- * out of range, and the "from" index in scenario_at */
+/* copied from HW06 (the loop, the line checks, scenario_at). By Claude: the
+ * nan/inf check (11-30); on 12-04 the field parsing with strtoll / strtof /
+ * strtoull (read_ll, read_float, read_hex, rest_is_empty, which replace my
+ * sscanf calls), the checks for trailing junk, a second start, a line too
+ * long, values out of range, read errors, and the "from" index in
+ * scenario_at */
 #include "scenario.h"
 #include <stdio.h>
 #include <string.h>   /* strchr */
