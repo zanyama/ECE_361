@@ -7,6 +7,7 @@
  * are mine. */
 
 #include <stdlib.h>
+#include <math.h>     /* isfinite */
 #include "aux.h"
 
 /* the only place the fields are visible; everyone else sees aux_t * */
@@ -76,7 +77,9 @@ void aux_destroy(aux_t *a) {
 }
 
 int aux_add(aux_t *a, float v) {
-    if (a == NULL) {
+    // nan has no place in a sorted order: it would break qsort and the
+    // binary searches
+    if (a == NULL || !isfinite(v)) {
         return -1;
     }
 

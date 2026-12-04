@@ -1,0 +1,4 @@
+# bit 3 is not a switch: it used to be dropped without a word
+start 1791273600
+0 25.0 50.0 0x0
+1 25.0 50.0 0x8

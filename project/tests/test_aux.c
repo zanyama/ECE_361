@@ -3,6 +3,7 @@
  * first value, the last value, a value that is absent, one below all values,
  * and one above all values. Plus sorted order, duplicates, count_above, NULL. */
 #include <stdio.h>
+#include <math.h>     /* NAN, INFINITY */
 #include "aux.h"
 
 /* create ints to track total number of tests and number of failures */
@@ -241,8 +242,19 @@ static void test_lazy_sort(void) {
     aux_destroy(a);
 }
 
+/* nan and inf have no place in the order: refused, nothing added */
+static void test_not_a_number(void) {
+    aux_t *a = aux_create();
+    check_int("nan refused",                   aux_add(a, NAN), -1);
+    check_int("inf refused",                   aux_add(a, INFINITY), -1);
+    check_int("refused: count 0",              (int)aux_count(a), 0);
+    check_int("a real value still works",      aux_add(a, 50.0f), 0);
+    aux_destroy(a);
+}
+
 int main(void) {
     test_empty();
+    test_not_a_number();
     test_grow_and_sort();
     test_find();
     test_count_above();

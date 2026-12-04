@@ -1,0 +1,3 @@
+# a missing space: "25.050.0" used to load as temp 25.05, rh 0.0
+start 1791273600
+0 25.050.0 0x1

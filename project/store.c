@@ -28,7 +28,8 @@
 #define NODE_START  16      /* keys a new store has room for; doubles when full
                                (there are only about 101 keys, 0..100 %RH) */
 #define NONE        (-1)    /* "no entry" / "no node" in a link */
-#define RH_LIMIT    1000000 /* store_insert refuses a humidity outside +-this */
+#define RH_MIN      0.0f    /* store_insert refuses a humidity outside the */
+#define RH_MAX      100.0f  /* sensor's range, so there are at most 101 keys */
 
 /* one record, and the index of the next record with the same key (NONE at the end) */
 struct entry {
@@ -65,9 +66,9 @@ int record_key(const record_t *r) {
     double k = floor(r->reading.rh_pct);
 
     // casting nan, or a number too big for an int, is undefined: keep the
-    // key in range (store_insert refuses such records anyway)
-    if (!(k >= -RH_LIMIT && k <= RH_LIMIT)) {      // also true for nan
-        return (k < 0) ? -RH_LIMIT : RH_LIMIT;
+    // key in 0..100 (store_insert refuses such records anyway)
+    if (!(k >= RH_MIN && k <= RH_MAX)) {           // also true for nan
+        return (k > RH_MAX) ? (int) RH_MAX : (int) RH_MIN;
     }
     return (int) k;
 }
@@ -190,9 +191,11 @@ int store_insert(store_t *s, const record_t *r) {
         return -1;
     }
 
-    // a humidity that isn't a real number, or is absurdly big, has no key
+    // a humidity outside 0..100 %RH (or nan) is refused: the sensor can't
+    // read it, and it keeps the tree at 101 keys at most, so the recursive
+    // walk and height can't go deeper than that
     float rh = r->reading.rh_pct;
-    if (!isfinite(rh) || rh < -RH_LIMIT || rh > RH_LIMIT) {
+    if (!isfinite(rh) || rh < RH_MIN || rh > RH_MAX) {
         return -1;
     }
 

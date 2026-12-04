@@ -63,7 +63,8 @@ void store_destroy(store_t *s);
 store_insert: copies r into the store, in order
 
     Returns: 0, or -1 if s or r is NULL, s was destroyed, r's humidity is
-             nan, inf or beyond +-1000000, memory ran out while the store grew,
+             nan or outside 0..100 %RH (so there are at most 101 keys),
+             memory ran out while the store grew,
              or r's timestamp is older than the last record's (equal is fine).
              store_between needs the records in time order, so the store keeps
              them that way. The store has no fixed size: it starts with room

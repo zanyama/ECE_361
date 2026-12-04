@@ -75,13 +75,18 @@ ASAN_FLAGS = -g -fsanitize=address,undefined -fno-sanitize-recover=all
 asan:
 	$(MAKE) clean
 	-$(MAKE) test CFLAGS="$(CFLAGS) $(ASAN_FLAGS)" > asan.log 2>&1
-	$(MAKE) clean
+	$(MAKE) clean-build
 	@grep 'make test:' asan.log
 	@! grep -E 'ERROR: |runtime error' asan.log
 	@grep -q ' 0 failed$$' asan.log
 	@echo "asan: clean (full output in asan.log)"
 
-clean:
+# clean-build: what was compiled; clean: that and asan.log (make asan uses
+# clean-build after its run, so it can still read its log)
+clean-build:
 	rm -f *.o tests/*.o pump tests/test_sensor tests/test_store tests/test_fsm tests/test_status tests/test_clock tests/test_aux tests/test_report
 
-.PHONY: test clean asan
+clean: clean-build
+	rm -f asan.log
+
+.PHONY: test clean clean-build asan

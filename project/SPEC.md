@@ -311,13 +311,22 @@ real device would answer many questions.
   `SCENARIO_MAX_TICK` (so a number too big for an `int` can't wrap), and a
   `start` outside 1970..9999, a tick whose time (`start + tick`) is past the
   end of 9999 (so every date prints and nothing overflows), and a switches
-  field past 32 bits or `0x` with no digit. A file that can't be read (a
+  field above 0x7 or with a sign, a temperature outside -50..150 C or a
+  humidity outside 0..100 %RH (the sensor would clamp them without a word),
+  and a field with something stuck to it (`10.5`, `25.050.0`, `0x`,
+  `start1791273600`). Each field is read with `strtoll` / `strtof` /
+  `strtoull`, which say where the number ends and report overflow; `sscanf`
+  let fields run together and its overflow is undefined. A file that can't be read (a
   directory, a disk error) gives "cannot open" instead of using part of it.
   Each has a `scenarios/bad_*.txt`.
+- If writing the output fails (a full disk, a closed pipe), `pump` says so
+  and exits 1.
 - If a time can't be printed, the trace and the report show
   `XXXX-XX-XX XX:XX:XX` instead of garbage.
-- `store_insert` refuses a humidity that is nan, inf or beyond +-1000000 (its
-  key would not fit in an `int`), and copies the record first, so a record
+- `store_insert` refuses a humidity that is nan or outside 0..100 %RH, the
+  sensor's range. That keeps the tree at 101 keys at most, so the recursive
+  `store_walk` and `store_height` can't run out of stack. `aux_add` refuses
+  nan and inf, which would break the sort. `store_insert` also copies the record first, so a record
   taken from the store itself can be inserted again even when the store grows.
 - A store must not be used after `store_destroy`. `store_insert` refuses it
   and a second destroy does nothing, but if `store_create` has handed the

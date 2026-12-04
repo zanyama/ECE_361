@@ -8,6 +8,9 @@
 #define SCENARIO_MAX_LINES 1000
 #define SCENARIO_MAX_TICK  1000000          /* about 11.5 days at 1 s a tick */
 #define SCENARIO_MAX_START 253402300799LL   /* 9999-12-31 23:59:59 UTC */
+#define SCENARIO_MIN_TEMP  (-50.0f)         /* the sensor's range (iom361) */
+#define SCENARIO_MAX_TEMP  150.0f
+#define SCENARIO_MAX_SWITCHES 0x7           /* CARD, TRIGGER, HANG_UP: bits 0..2 */
 
 /*
 scenario: loads a scenario file and finds the line in force at each tick
@@ -46,8 +49,11 @@ scenario_load: reads a scenario file into *scenario
                                 longer than 254 characters, a tick below 0
                                 or above SCENARIO_MAX_TICK, a start below 0
                                 or above SCENARIO_MAX_START, a tick whose
-                                time (start + tick) is past it, switches
-                                past 32 bits or "0x" with no digit
+                                time (start + tick) is past it, a field with
+                                something stuck to it ("10.5", "25.050.0",
+                                "0x"), a number too big for its type, temp
+                                outside -50..150, rh outside 0..100,
+                                switches above 0x7 or with a sign
     Assumes: file and scenario are not NULL
 */
 int scenario_load(const char *file, scenario_t *scenario);

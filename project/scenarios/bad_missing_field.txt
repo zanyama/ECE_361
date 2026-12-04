@@ -1,0 +1,4 @@
+# a line with only 3 fields: used to load as tick 10, temp 0.5, rh 25.0, switches 0x50
+start 1791273600
+0 25.0 50.0 0x0
+10.5 25.0 50

@@ -4,7 +4,9 @@
 #include "scenario.h"
 #include <stdio.h>
 #include <string.h>   /* strchr */
-#include <ctype.h>    /* isxdigit */
+#include <ctype.h>    /* isspace, isxdigit */
+#include <stdlib.h>   /* strtoll, strtof, strtoull */
+#include <errno.h>    /* errno, ERANGE */
 #include <math.h>     /* isfinite */
 
 // index of the line in effect, at this tick. The caller passes the answer
@@ -36,6 +38,77 @@ int scenario_at(const scenario_t *scenario, int tick, int from) {
 }
 
 
+/* moves *p past spaces and tabs */
+static void skip_space(const char **p) {
+    while (**p == ' ' || **p == '\t') {
+        (*p)++;
+    }
+}
+
+/* 1 if the character after a number ends the field: a space, the end of
+   the line, or the end of the text */
+static int field_ends(char c) {
+    return c == '\0' || isspace((unsigned char) c);
+}
+
+/* reads a whole decimal number at *p into *out and moves *p past it.
+   Returns 0 if there is none, it is too big (ERANGE), or something is
+   stuck to it ("10.5", "12x") */
+static int read_ll(const char **p, long long *out) {
+    skip_space(p);
+    char *end;
+    errno = 0;
+    long long v = strtoll(*p, &end, 10);
+    if (end == *p || errno == ERANGE || !field_ends(*end)) {
+        return 0;
+    }
+    *out = v;
+    *p = end;
+    return 1;
+}
+
+/* the same for a float ("25.0", "-3.5", also "nan" and "inf", which the
+   caller checks) */
+static int read_float(const char **p, float *out) {
+    skip_space(p);
+    char *end;
+    errno = 0;
+    float v = strtof(*p, &end);
+    if (end == *p || errno == ERANGE || !field_ends(*end)) {
+        return 0;
+    }
+    *out = v;
+    *p = end;
+    return 1;
+}
+
+/* the same for a hex number ("0x1", "2"); no sign allowed, and "0x" with no
+   digit after it fails (strtoull reads the 0, then the x is stuck to it) */
+static int read_hex(const char **p, unsigned long long *out) {
+    skip_space(p);
+    if (!isxdigit((unsigned char) **p)) {
+        return 0;
+    }
+    char *end;
+    errno = 0;
+    unsigned long long v = strtoull(*p, &end, 16);
+    if (end == *p || errno == ERANGE || !field_ends(*end)) {
+        return 0;
+    }
+    *out = v;
+    *p = end;
+    return 1;
+}
+
+/* 1 if only spaces and maybe a # comment are left */
+static int rest_is_empty(const char *p) {
+    while (isspace((unsigned char) *p)) {
+        p++;
+    }
+    return *p == '\0' || *p == '#';
+}
+
+
 /* Read a text file and fill in *scenario with the start time and the
 data lines. Return 0 if the file is good, −1 if it can't be opened, or the
 number of the first bad line */
@@ -60,7 +133,6 @@ int scenario_load(const char *file, scenario_t *scenario) {
         line_num ++;
         char first;
         long long value;
-        int used = 0;   // characters read so far, set by %n
 
         // no '\n' and not the end of the file: the line didn't fit in buff,
         // and the rest of it would be read as a new line. bad line, stop
@@ -77,18 +149,21 @@ int scenario_load(const char *file, scenario_t *scenario) {
         if (first == '#')
             continue;
 
+        // each field is read on its own with strtoll / strtof / strtoull,
+        // which say where the number ended and report overflow (ERANGE).
+        // (sscanf let one field run into the next, and overflow in it is
+        // undefined.)
+        const char *p = buff;
+        skip_space(&p);
+
         // start line: log its value and indicate that we've seen it
-        if (sscanf(buff, " start %lld %n", &value, &used) == 1) {
-            // a second start line is a bad line, not a quiet change of the start
-            if (have_start) {
-                result = line_num;
-                break;
-            }
-            // anything after the number except a # comment ("17912736OO"
-            // would load as 17912736), or a start outside 1970..9999: bad
-            // line, stop
-            if ((buff[used] != '\0' && buff[used] != '#') ||
-                value < 0 || value > SCENARIO_MAX_START) {
+        if (strncmp(p, "start", 5) == 0) {
+            p += 5;
+            // "start" then a space, a whole number, and nothing after it but
+            // a # comment ("start1791273600", "start 17912736OO" are bad);
+            // only one start line; and a start in 1970..9999: else bad line, stop
+            if (!isspace((unsigned char) *p) || !read_ll(&p, &value) || !rest_is_empty(p) ||
+                have_start || value < 0 || value > SCENARIO_MAX_START) {
                 result = line_num;
                 break;
             }
@@ -98,35 +173,31 @@ int scenario_load(const char *file, scenario_t *scenario) {
 
         // otherwise its a data line
         else {
-            unsigned long long sw;  // read wide, then checked: %x overflows silently
+            long long tick;
             float temp, rh;
-            long long tick;    // read wide, then checked: %d overflows silently
-            int sw_end = 0;    // where the switches field ends, set by %n
-            int n = sscanf(buff, "%lld %f %f %llx%n %n", &tick, &temp, &rh, &sw, &sw_end, &used);
+            unsigned long long sw;
 
-            // not enough fields: bad line, stop
-            if (n != 4) {
-                result = line_num;
-                break;
-            }
-
-            // switches: more than 32 bits, or "0x" with no digit after it
-            // (it reads as 0): bad line, stop
-            if (sw > 0xFFFFFFFFULL || !isxdigit((unsigned char) buff[sw_end - 1])) {
-                result = line_num;
-                break;
-            }
-
-            // anything after the 4 fields except a # comment: bad line, stop
-            // ("0 25.0 50.0 0x0 junk" used to load without a word)
-            if (buff[used] != '\0' && buff[used] != '#') {
+            // exactly 4 fields, each ending at a space, then nothing but a
+            // # comment ("10.5 25 50", "0 25.050.0 0x1", "0 25 50 0x",
+            // "0 25 50 0x0 junk" are all bad): else bad line, stop
+            if (!read_ll(&p, &tick) || !read_float(&p, &temp) || !read_float(&p, &rh) ||
+                !read_hex(&p, &sw) || !rest_is_empty(p)) {
                 result = line_num;
                 break;
             }
 
             // temp or rh is not a real number ("nan", "inf"): bad line, stop.
-            // %f accepts them, and the sensor would read nan as -50.0 C (cool)
+            // strtof accepts them, and the sensor would read nan as -50.0 C (cool)
             if (!isfinite(temp) || !isfinite(rh)) {
+                result = line_num;
+                break;
+            }
+
+            // values the hardware can't hold would be changed without a word
+            // (iom361 clamps temp to -50..150 C and rh to 0..100 %RH, and
+            // only switch bits 0..2 exist): bad line, stop
+            if (temp < SCENARIO_MIN_TEMP || temp > SCENARIO_MAX_TEMP ||
+                rh < 0.0f || rh > 100.0f || sw > SCENARIO_MAX_SWITCHES) {
                 result = line_num;
                 break;
             }
@@ -175,7 +246,7 @@ int scenario_load(const char *file, scenario_t *scenario) {
             slot->tick = (int) tick;
             slot->temp_c = temp;
             slot->rh_pct = rh;
-            slot->switches = (uint32_t) sw;
+            slot->switches = (uint32_t) sw;   // at most 0x7, checked above
             scenario->num_lines ++;
         }
     }

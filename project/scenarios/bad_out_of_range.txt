@@ -1,0 +1,4 @@
+# humidity 150: the sensor can only read 0..100, so it used to show rh=100.0
+start 1791273600
+0 25.0 50.0 0x0
+1 25.0 150.0 0x0

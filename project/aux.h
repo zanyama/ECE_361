@@ -25,7 +25,7 @@ aux_t   *aux_create(void);
 void    aux_destroy(aux_t *a);
 
 /* Takes:   an array and a value to add.
- * Returns: 0 on success; -1 if a is NULL or memory runs out.
+ * Returns: 0 on success; -1 if a is NULL, v is nan or inf, or memory runs out.
  *          The value goes at the end of the array, not in sorted order: O(1).
  *          Doubles the room first if full.
  *          On -1 the array is unchanged. */

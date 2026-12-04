@@ -128,6 +128,12 @@ TODO steps; I wrote the function bodies):
   last in `run_events`; `store_insert` refuses nan or huge humidity and
   copies the record first; `make asan` no longer calls a broken run clean;
   two comments. Plus the new tests and `bad_*.txt` scenarios
+- the fixes from the third review (12-04, all 7): `scenario_load` now reads
+  each field with `strtoll` / `strtof` / `strtoull` (the helpers `read_ll`,
+  `read_float`, `read_hex`, `rest_is_empty`) instead of the `sscanf` from my
+  HW6, and rejects values the sensor can't hold; `store_insert` takes only
+  0..100 %RH; `aux_add` refuses nan; `main` exits 1 if the output can't be
+  written; `make clean` removes `asan.log`. Five more `bad_*.txt` scenarios
 - the tests for those changes: the `aux_sort` calls and new tests in
   `tests/test_aux.c`, and the 12 `store_between` tests in
   `tests/test_store.c`. I wrote the list of cases; Claude wrote the code

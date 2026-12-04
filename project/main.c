@@ -353,6 +353,13 @@ int main(int argc, char *argv[]) {
                aux_count_above(aux, RH_QUESTION), aux_count(aux));
     }
 
+    /* the output couldn't be written (a full disk, a closed pipe): don't
+       exit 0 as if it had been */
+    if (fflush(stdout) == EOF || ferror(stdout)) {
+        fprintf(stderr, "writing the output failed\n");
+        exit_code = 1;
+    }
+
     store_destroy(store);
     aux_destroy(aux);
     return exit_code;

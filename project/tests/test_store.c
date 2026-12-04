@@ -271,7 +271,17 @@ static void test_growth(void) {
     check_int("nan humidity refused",               store_insert(s, &r), -1);
     r = make(1e10f);
     check_int("huge humidity refused",              store_insert(s, &r), -1);
+    r = make(100.1f);
+    check_int("humidity above 100 refused",         store_insert(s, &r), -1);
+    r = make(-0.1f);
+    check_int("humidity below 0 refused",           store_insert(s, &r), -1);
     check_int("refused ones not stored",            store_count(s), 0);
+    r = make(100.0f);
+    check_int("humidity 100.0 accepted",            store_insert(s, &r), 0);
+    r = make(0.0f);
+    check_int("humidity 0.0 accepted",              store_insert(s, &r), 0);
+    store_destroy(s);
+    s = store_create();
 
     /* inserting a record that lives in the store itself, at the moment the
        store has to grow (64 -> 128): store_insert must copy it before the
