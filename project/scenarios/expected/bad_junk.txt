@@ -1,0 +1,1 @@
+scenarios/bad_junk.txt: bad line 3

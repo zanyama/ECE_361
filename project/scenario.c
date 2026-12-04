@@ -59,6 +59,11 @@ int scenario_load(const char *file, scenario_t *scenario) {
 
         // start line: log its value and indicate that we've seen it
         if (sscanf(buff, " start %lld", &value) == 1) {
+            // a second start line is a bad line, not a quiet change of the start
+            if (have_start) {
+                result = line_num;
+                break;
+            }
             scenario->start = value;
             have_start = 1;
         }
@@ -68,10 +73,18 @@ int scenario_load(const char *file, scenario_t *scenario) {
             unsigned int sw;
             float temp, rh;
             int tick;
-            int n = sscanf(buff, "%d %f %f %x", &tick, &temp, &rh, &sw);
+            int used = 0;   // characters read so far, set by %n
+            int n = sscanf(buff, "%d %f %f %x %n", &tick, &temp, &rh, &sw, &used);
 
             // not enough fields: bad line, stop
             if (n != 4) {
+                result = line_num;
+                break;
+            }
+
+            // anything after the 4 fields except a # comment: bad line, stop
+            // ("0 25.0 50.0 0x0 junk" used to load without a word)
+            if (buff[used] != '\0' && buff[used] != '#') {
                 result = line_num;
                 break;
             }

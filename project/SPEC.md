@@ -279,3 +279,13 @@ real device would answer many questions.
   value added.
 - A key with many readings has a long list. `store_find` visits all of them,
   which it has to do anyway.
+- A scenario line longer than 255 characters is read as two pieces by
+  `fgets`, so the second piece is a bad line. The file is rejected, not
+  misread. The `start` value is only checked to be a number, not to be a
+  sensible date.
+- `scenario_load` rejects a data line with anything after the four fields
+  except a `#` comment, and a second `start` line. Both used to load without
+  a word.
+- Error paths are tested through scenario files (`bad_junk.txt`,
+  `bad_two_start.txt`) and the `--report` checks, not with unit tests that
+  force `malloc` or `realloc` to fail.

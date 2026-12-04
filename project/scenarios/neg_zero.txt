@@ -1,0 +1,5 @@
+# tiny negative temperatures print as 0.0, not -0.0; -0.06 stays -0.1
+start 1791273600
+0 -0.04 50.0 0x0
+1 -0.06 50.0 0x0
+2 -0.04 50.0 0x0   # a comment after the fields is fine

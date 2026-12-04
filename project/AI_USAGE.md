@@ -92,6 +92,11 @@ TODO steps; I wrote the function bodies):
   them from where I was
 - `store_insert` refuses a record older than the last one (12-04, a code
   review finding), with its tests, the `store.h` comment and a SPEC sentence
+- three small fixes from the code review (12-04): `scenario_load` rejects
+  trailing junk and a second `start` line (`scenario.c`, with the scenarios
+  `bad_junk.txt`, `bad_two_start.txt`); `round_tenth` no longer gives -0.0
+  (`sensor.c`, `neg_zero.txt`); `parse_time` rejects a number that is too big
+  (`main.c`). Also new Known limits bullets in `SPEC.md`
 - the tests for those changes: the `aux_sort` calls and new tests in
   `tests/test_aux.c`, and the 12 `store_between` tests in
   `tests/test_store.c`. I wrote the list of cases; Claude wrote the code

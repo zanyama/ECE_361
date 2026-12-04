@@ -12,6 +12,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>     /* strtoll */
+#include <errno.h>      /* errno, ERANGE */
 #include <string.h>     /* strcmp */
 #include "iom361_r4.h"
 #include "scenario.h"   /* from HW6 */
@@ -64,11 +65,13 @@ static int failed(int rc, const char *what) {
 }
 
 /* reads a whole decimal number from text into *t. Returns 1 if it worked;
-   0 if the text is empty or has anything after the number (e.g. "12x", "abc") */
+   0 if the text is empty, has anything after the number (e.g. "12x",
+   "abc"), or is too big for a number (strtoll sets ERANGE) */
 static int parse_time(const char *text, time_t *t) {
     char *end;
+    errno = 0;
     long long v = strtoll(text, &end, 10);
-    if (end == text || *end != '\0') {
+    if (end == text || *end != '\0' || errno == ERANGE) {
         return 0;
     }
     *t = (time_t)v;
