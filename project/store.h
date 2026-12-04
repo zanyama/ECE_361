@@ -95,8 +95,9 @@ store_between: visits every record with t0 <= timestamp <= t1, oldest first
              Binary search for t0 over the records in the order they were
              inserted, then a read forward: O(log n + m) for m records in the
              window. No sort is needed.
-    Assumes: records were inserted in time order (main inserts one per tick),
-             so the timestamps never go down. Both ends are included.
+    Assumes: records are in time order (main inserts one per tick, and
+             store_insert refuses an older timestamp), so the timestamps
+             never go down. Both ends are included.
 */
 void store_between(const store_t *s, time_t t0, time_t t1, store_visit_t visit, void *ctx);
 

@@ -8,7 +8,9 @@
  * the loop ports my HW6 main loop. Claude also wrote the timer fix in
  * run_events, and the 11-30 hardening: parse_time, exit_code (every failure
  * in the loop stops it and still frees the store and aux), and the checks on
- * store_insert, aux_add and the two register writes. */
+ * store_insert, aux_add and the two register writes. On 12-04, at my request,
+ * Claude added the aux_sort call after the loop, and the `held` flag that lets
+ * a squeeze held through a heat pause carry on pumping (the rule is mine). */
 
 #include <stdio.h>
 #include <stdlib.h>     /* strtoll */

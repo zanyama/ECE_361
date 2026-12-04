@@ -108,7 +108,7 @@ Actions (lamp = AUTH LED, bit 1; pump = PUMP LED, bit 0):
   already above 45.0 C sends the sale straight to PAUSED (red). TEMP_HIGH only
   fires when the temperature crosses 45.0 C, so no event would come by itself;
   run_events sends TEMP_HIGH right after the card if too_hot is set and the
-  state is AUTHORIZED (main.c lines 161-166). Without that, the sale would sit
+  state is AUTHORIZED (main.c, the block right after the trigger handling in run_events). Without that, the sale would sit
   AUTHORIZED (yellow) and time out after 60 ticks. scenarios/hot_card.txt
   tests it.
 
@@ -254,7 +254,7 @@ bits), which lasts about 292 billion years.
 ## The states we were given
 I would keep the five states but criticize PAUSED. It does two jobs: the
 customer letting go of the trigger, and the fuel being too hot. The SPEC
-needed extra rules (a too-hot flag, a trigger held back until it is cool, a
+needed extra rules (a too-hot flag, a trigger held back while it is hot, a
 timeout that doesn't count) to tell them apart. A separate VAPOR_HOLD state
 would remove those special cases. COMPLETE earns its place: it shows the final
 amount for 5 ticks before returning to IDLE.
