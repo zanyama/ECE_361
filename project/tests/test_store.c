@@ -167,8 +167,79 @@ static void test_height(void) {
     store_destroy(s);
 }
 
+/* ctx for the growth test: how many records, and are the keys in order */
+typedef struct {
+    int n;
+    int prev_key;
+    int in_order;
+} order_t;
+
+/* visit function: counts the record and checks its key is not smaller than the last */
+static void check_order(const record_t *r, void *ctx) {
+    order_t *o = ctx;
+    int k = record_key(r);
+    if (k < o->prev_key) {
+        o->in_order = 0;
+    }
+    o->prev_key = k;
+    o->n++;
+}
+
+/* visit function: counts the records */
+static void count_only(const record_t *r, void *ctx) {
+    (void)r;
+    (*(int *)ctx)++;
+}
+
+/* the store grows (starts with room for 64, doubles): the links are indexes,
+ * so they must still be right after the arrays move. 5000 records with 100
+ * keys in a scrambled order, so the arrays are reallocated 7 times with
+ * the tree and its lists already built */
+static void test_growth(void) {
+    store_t *s = store_create();
+    int ok = 1;
+    int counts[100] = { 0 };
+
+    for (int i = 0; i < 5000; i++) {
+        int k = (i * 37) % 100;                 /* scrambled keys 0..99 */
+        record_t r = make((float)k + 0.5f);
+        r.reading.timestamp = i;                /* time order, as main does */
+        if (store_insert(s, &r) != 0) {
+            ok = 0;
+        }
+        counts[k]++;
+    }
+    check_int("grow: 5000 inserts all worked",      ok, 1);
+    check_int("grow: count is 5000",                store_count(s), 5000);
+
+    int all_keys = 1;
+    for (int k = 0; k < 100; k++) {
+        if (store_find(s, k, NULL, NULL) != counts[k]) {
+            all_keys = 0;
+        }
+    }
+    check_int("grow: every key still has all its records", all_keys, 1);
+
+    order_t o = { 0, -1, 1 };
+    store_walk(s, check_order, &o);
+    check_int("grow: walk visits all 5000",         o.n, 5000);
+    check_int("grow: walk is in key order",         o.in_order, 1);
+
+    /* store_between still reads entries[] by time after the moves */
+    int in_window = 0;
+    store_between(s, 1000, 1999, count_only, &in_window);
+    check_int("grow: between 1000..1999 is 1000",   in_window, 1000);
+
+    /* an older timestamp is still refused after growing */
+    record_t late = make(50.0f);
+    late.reading.timestamp = 10;
+    check_int("grow: older timestamp refused",      store_insert(s, &late), -1);
+    check_int("grow: count stays 5000",             store_count(s), 5000);
+    store_destroy(s);
+}
+
 /* one node per key (12-01, written by Claude): steady humidity no longer
- * makes a long branch, and a full store says so */
+ * makes a long branch; the store has no fixed size (12-04) */
 static void test_one_node_per_key(void) {
     store_t *s = store_create();
     record_t r = make(63.4f);
@@ -179,8 +250,8 @@ static void test_one_node_per_key(void) {
     check_int("per key: 1024 same key, height 1",  store_height(s), 1);
     check_int("per key: 1024 same key, count",     store_count(s), 1024);
     check_int("per key: find gives all 1024",      store_find(s, 63, NULL, NULL), 1024);
-    check_int("per key: 1025th insert is -1",      store_insert(s, &r), -1);
-    check_int("per key: count stays 1024",         store_count(s), 1024);
+    check_int("per key: 1025th insert now works",  store_insert(s, &r), 0);
+    check_int("per key: count is 1025",            store_count(s), 1025);
     store_destroy(s);
 
     /* 3 keys, 30 records each, interleaved: 3 nodes, middle key first */
@@ -379,6 +450,7 @@ int main(void) {
     test_walk();
     test_height();
     test_one_node_per_key();
+    test_growth();
     test_dup_order();
     test_between();
 

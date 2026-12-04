@@ -273,11 +273,13 @@ int main(int argc, char *argv[]) {
     uint32_t before = 0;            /* last tick's switches */
     int last = scen.lines[scen.num_lines - 1].tick;
     int exit_code = 0;              /* 1 once anything in the loop fails */
+    int line_idx = 0;               /* the scenario line in force at the last tick */
 
     /* a failure sets exit_code and breaks, so the store and aux are
        still freed at the end */
     for (int t = 0; t <= last; t++) {
-        const scenario_line_t *line = &scen.lines[scenario_at(&scen, t)];
+        line_idx = scenario_at(&scen, t, line_idx);   /* continues from last tick's line */
+        const scenario_line_t *line = &scen.lines[line_idx];
         _iom361_set_sensor1(line->temp_c, line->rh_pct);
         _iom361_set_switches(line->switches);
 
@@ -316,7 +318,7 @@ int main(int argc, char *argv[]) {
         // the record: a full store (or no memory for aux) stops the run,
         // instead of losing readings without saying so
         record_t rec = { r, p.state, status };
-        if (failed(store_insert(store, &rec), "store insert (store full?)") ||
+        if (failed(store_insert(store, &rec), "store insert (out of memory, or time went backwards?)") ||
             failed(aux_add(aux, r.rh_pct), "aux add")) {
             exit_code = 1;
             break;

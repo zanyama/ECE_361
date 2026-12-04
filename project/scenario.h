@@ -48,11 +48,18 @@ scenario_at: finds the line at a tick value (values hold between lines)
 
     Takes:   scenario: the loaded scenario
              tick: the second to look up
+             from: where to start looking: the index this function returned
+                   for the previous tick, or 0 for the first tick. Out of
+                   range counts as 0.
     Returns: the index of the last line whose tick is <= tick
+             (O(lines after from), so a run that passes the last answer back
+             in costs O(ticks + lines) in total)
     Assumes: scenario was loaded properly (so num_lines >= 1
              and lines[0].tick == 0)
-             tick >= 0
+             tick >= 0, and tick is not smaller than the tick that gave
+             "from" (going back in time with a later "from" skips lines;
+             pass 0 to look anything up from the start)
 */
-int scenario_at(const scenario_t *scenario, int tick);
+int scenario_at(const scenario_t *scenario, int tick, int from);
 
 #endif

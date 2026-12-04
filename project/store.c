@@ -6,46 +6,54 @@
  * turns into one long branch: its height depends only on how many
  * different keys came in (at most 101, for 0..100 %RH).
  *
- * No malloc: the records and the nodes both come from arrays inside
- * struct store, handed out in order.
+ * The records and the nodes live in two arrays on the heap (entries[] and
+ * nodes[]) that start with room for STORE_START and double with realloc when
+ * full, like aux. Because realloc can move an array, the links between
+ * entries and nodes are INDEXES into those arrays (-1 for none), never
+ * pointers: an index is still right after the block moves. (12-04, on
+ * request; before that both arrays were fixed at 1024 and had no malloc.)
  *
  * The first tree (one node per record, equal keys going right) was mine;
  * this list-per-node version was written by Claude on 12-01, on request. */
 
 #include <stddef.h>     /* NULL */
+#include <stdlib.h>     /* malloc, realloc, free */
+#include <limits.h>     /* INT_MAX */
 #include <math.h>       /* floor */
 #include "store.h"
 
 #define STORE_MAX   2       /* stores that can exist at the same time */
-#define STORE_CAP   1024    /* records one store can hold; REPORT_MAX in
-                               report.h must be at least this */
+#define STORE_START 64      /* records (and keys) a new store has room for;
+                               it doubles when full */
+#define NONE        (-1)    /* "no entry" / "no node" in a link */
 
-/* one record, and the next record with the same key (NULL at the end) */
+/* one record, and the index of the next record with the same key (NONE at the end) */
 struct entry {
     record_t record;
-    struct entry *next;
+    int next;
 };
 
 /* one key: every record with that key, as a list from first to last */
 struct node {
     int key;
-    struct entry *first;    /* oldest record with this key */
-    struct entry *last;     /* newest: new records go after it */
-    struct node *leftChild;
-    struct node *rightChild;
+    int first;              /* index in entries[] of the oldest record with this key */
+    int last;               /* the newest: new records go after it */
+    int leftChild;          /* indexes in nodes[], NONE for no child */
+    int rightChild;
 };
 
 /* the only place struct store is completed: callers never see this */
 struct store {
-    struct entry entries[STORE_CAP];  /* one per record */
-    struct node  nodes[STORE_CAP];    /* one per key; never more keys than records */
+    struct entry *entries;            /* on the heap: one per record */
+    struct node  *nodes;              /* on the heap: one per key; never more keys than records */
+    int cap;                          /* room in BOTH arrays right now; doubles when full */
     int n;                            /* records in use: entries[0..n-1] */
     int n_nodes;                      /* keys in use:    nodes[0..n_nodes-1] */
     int in_use;                       /* 1 if handed out, 0 if free */
-    struct node *root;
+    int root;                         /* index of the root node, NONE when empty */
 };
 
-/* the pool: every store that can ever exist (no malloc) */
+/* the pool: the store structs themselves (their arrays are on the heap) */
 static store_t pool[STORE_MAX];
 
 int record_key(const record_t *r) {
@@ -65,10 +73,24 @@ int record_compare(const record_t *a, const record_t *b) {
 store_t *store_create(void) {
     for (int i = 0; i < STORE_MAX; i++) {
         if (!pool[i].in_use) {
+            /* room for STORE_START records and keys */
+            struct entry *e = malloc(STORE_START * sizeof *e);
+            struct node *nd = malloc(STORE_START * sizeof *nd);
+
+            /* one worked and the other didn't: give back what worked */
+            if (e == NULL || nd == NULL) {
+                free(e);
+                free(nd);
+                return NULL;
+            }
+
+            pool[i].entries = e;
+            pool[i].nodes = nd;
+            pool[i].cap = STORE_START;
             pool[i].in_use = 1;
             pool[i].n = 0;
             pool[i].n_nodes = 0;
-            pool[i].root = NULL;
+            pool[i].root = NONE;
             return &pool[i];
         }
     }
@@ -80,26 +102,59 @@ void store_destroy(store_t *s) {
         return;
     }
 
+    free(s->entries);
+    free(s->nodes);
+    s->entries = NULL;
+    s->nodes = NULL;
+    s->cap = 0;
     s->in_use = 0;
     s->n = 0;
     s->n_nodes = 0;
-    s->root = NULL;
+    s->root = NONE;
 }
 
-/* takes the next free node from the pool for this key, with an empty list */
-static struct node *new_node(store_t *s, int key) {
-    struct node *nd = &s->nodes[s->n_nodes];
+/* takes the next free node for this key, with an empty list, and returns its
+ * index. Never fails: there are never more keys than records, and store_insert
+ * made room for the record first. */
+static int new_node(store_t *s, int key) {
+    int idx = s->n_nodes;
     s->n_nodes++;
+    struct node *nd = &s->nodes[idx];
     nd->key = key;
-    nd->first = NULL;
-    nd->last = NULL;
-    nd->leftChild = NULL;
-    nd->rightChild = NULL;
-    return nd;
+    nd->first = NONE;
+    nd->last = NONE;
+    nd->leftChild = NONE;
+    nd->rightChild = NONE;
+    return idx;
+}
+
+/* doubles the room in both arrays. Returns 0, or -1 if memory ran out (the
+ * store is still good and has the room it had). */
+static int grow(store_t *s) {
+    if (s->cap > INT_MAX / 2) {
+        return -1;
+    }
+    int new_cap = s->cap * 2;
+
+    /* realloc into second pointers: on failure the old blocks are still ours */
+    struct entry *e = realloc(s->entries, (size_t)new_cap * sizeof *e);
+    if (e == NULL) {
+        return -1;
+    }
+    s->entries = e;     /* the old block may be gone: keep the new pointer now */
+
+    struct node *nd = realloc(s->nodes, (size_t)new_cap * sizeof *nd);
+    if (nd == NULL) {
+        return -1;      /* entries is bigger than cap says: harmless */
+    }
+    s->nodes = nd;
+
+    s->cap = new_cap;
+    return 0;
 }
 
 int store_insert(store_t *s, const record_t *r) {
-    if (s == NULL || r == NULL || s->n == STORE_CAP) {
+    if (s == NULL || r == NULL) {
         return -1;
     }
 
@@ -109,42 +164,50 @@ int store_insert(store_t *s, const record_t *r) {
         return -1;
     }
 
+    // full: double the room first. Nothing has changed yet, so a failure
+    // here leaves the store as it was
+    if (s->n == s->cap && grow(s) != 0) {
+        return -1;
+    }
+
     // 1: the record goes into the next free entry
-    struct entry *e = &s->entries[s->n];
-    e->record = *r;
-    e->next = NULL;
+    int e = s->n;
+    s->entries[e].record = *r;
+    s->entries[e].next = NONE;
     s->n++;
 
     // 2: find the node for this key, or add one where the search ends
     int key = record_key(r);
-    struct node *nd;
+    int nd;
 
-    if (s->root == NULL) {
+    if (s->root == NONE) {
         nd = new_node(s, key);
         s->root = nd;
     }
     else {
-        struct node *current = s->root;
+        int current = s->root;
         while (1) {
             // record_compare decides the order (ASSIGNMENT: one comparison
             // function). Every node already holds at least one record, so
             // its first record stands for its key.
-            int cmp = record_compare(r, &current->first->record);
+            int cmp = record_compare(r, &s->entries[s->nodes[current].first].record);
             if (cmp < 0) {
-                if (current->leftChild == NULL) {
-                    current->leftChild = new_node(s, key);
-                    nd = current->leftChild;
+                if (s->nodes[current].leftChild == NONE) {
+                    int made = new_node(s, key);
+                    s->nodes[current].leftChild = made;
+                    nd = made;
                     break;
                 }
-                current = current->leftChild;
+                current = s->nodes[current].leftChild;
             }
             else if (cmp > 0) {
-                if (current->rightChild == NULL) {
-                    current->rightChild = new_node(s, key);
-                    nd = current->rightChild;
+                if (s->nodes[current].rightChild == NONE) {
+                    int made = new_node(s, key);
+                    s->nodes[current].rightChild = made;
+                    nd = made;
                     break;
                 }
-                current = current->rightChild;
+                current = s->nodes[current].rightChild;
             }
             else {
                 nd = current;   // this key is already in the tree
@@ -155,13 +218,13 @@ int store_insert(store_t *s, const record_t *r) {
 
     // 3: add the record at the END of that key's list, so the list stays
     //    oldest first (insert order)
-    if (nd->first == NULL) {
-        nd->first = e;
+    if (s->nodes[nd].first == NONE) {
+        s->nodes[nd].first = e;
     }
     else {
-        nd->last->next = e;
+        s->entries[s->nodes[nd].last].next = e;
     }
-    nd->last = e;
+    s->nodes[nd].last = e;
 
     return 0;
 }
@@ -176,11 +239,11 @@ int store_count(const store_t *s) {
 
 /* calls visit on every record in one node's list, oldest first;
    returns how many there were */
-static int visit_list(const struct node *nd, store_visit_t visit, void *ctx) {
+static int visit_list(const store_t *s, int nd, store_visit_t visit, void *ctx) {
     int count = 0;
-    for (const struct entry *e = nd->first; e != NULL; e = e->next) {
+    for (int e = s->nodes[nd].first; e != NONE; e = s->entries[e].next) {
         if (visit != NULL) {
-            visit(&e->record, ctx);
+            visit(&s->entries[e].record, ctx);
         }
         count++;
     }
@@ -193,29 +256,29 @@ int store_find(const store_t *s, int key, store_visit_t visit, void *ctx) {
     }
 
     // a normal BST search: each key is in at most one node
-    const struct node *current = s->root;
-    while (current != NULL) {
-        if (key < current->key) {
-            current = current->leftChild;
+    int current = s->root;
+    while (current != NONE) {
+        if (key < s->nodes[current].key) {
+            current = s->nodes[current].leftChild;
         }
-        else if (key > current->key) {
-            current = current->rightChild;
+        else if (key > s->nodes[current].key) {
+            current = s->nodes[current].rightChild;
         }
         else {
-            return visit_list(current, visit, ctx);
+            return visit_list(s, current, visit, ctx);
         }
     }
     return 0;   // not in the tree
 }
 
-static void walk_node(const struct node *nd, store_visit_t visit, void *ctx) {
-    if (nd == NULL) {
+static void walk_node(const store_t *s, int nd, store_visit_t visit, void *ctx) {
+    if (nd == NONE) {
         return;
     }
     // smaller keys, then this key's records, then larger keys
-    walk_node(nd->leftChild, visit, ctx);
-    visit_list(nd, visit, ctx);
-    walk_node(nd->rightChild, visit, ctx);
+    walk_node(s, s->nodes[nd].leftChild, visit, ctx);
+    visit_list(s, nd, visit, ctx);
+    walk_node(s, s->nodes[nd].rightChild, visit, ctx);
 }
 
 void store_walk(const store_t *s, store_visit_t visit, void *ctx) {
@@ -223,7 +286,7 @@ void store_walk(const store_t *s, store_visit_t visit, void *ctx) {
     if (s == NULL || visit == NULL) {
         return;
     }
-    walk_node(s->root, visit, ctx);
+    walk_node(s, s->root, visit, ctx);
 }
 
 void store_between(const store_t *s, time_t t0, time_t t1, store_visit_t visit, void *ctx) {
@@ -250,12 +313,12 @@ void store_between(const store_t *s, time_t t0, time_t t1, store_visit_t visit, 
     }
 }
 
-static int node_height(const struct node *nd) {
-    if (nd == NULL) {
+static int node_height(const store_t *s, int nd) {
+    if (nd == NONE) {
         return 0;
     }
-    int left = node_height(nd->leftChild);
-    int right = node_height(nd->rightChild);
+    int left = node_height(s, s->nodes[nd].leftChild);
+    int right = node_height(s, s->nodes[nd].rightChild);
     int longer;
     if (left > right) {
         longer = left;
@@ -272,5 +335,5 @@ int store_height(const store_t *s) {
         return 0;
     }
 
-    return node_height(s->root);
+    return node_height(s, s->root);
 }

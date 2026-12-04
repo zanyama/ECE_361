@@ -11,7 +11,8 @@
 #include <time.h>       /* time_t */
 #include "store.h"
 
-/* most records one report can hold (the store holds at most 1024) */
+/* most records report_collect copies in one call, if the caller's array has
+   this much room (report_print has no limit: it prints as it goes) */
 #define REPORT_MAX 1024
 
 /*

@@ -105,6 +105,14 @@ TODO steps; I wrote the function bodies):
   only by a squeeze that started pumping. New scenario `held_heat.txt`;
   `sale.txt` and `thresholds.txt` traces changed, and their comments and
   the SPEC decision were updated
+- the growing store (12-04, on request): `store.c` now keeps `entries[]`
+  and `nodes[]` on the heap, doubling from 64, with index links (-1 for
+  none) instead of pointers, plus `test_growth` (5000 records, 100 keys) and
+  the 3000-line report test. `report_print` prints as it reads, so the
+  `REPORT_MAX` buffer no longer limits it. And `scenario_at` takes a
+  starting index (`main.c` keeps `line_idx`), so a run is O(ticks + lines).
+  My draft of the store change on the workbook page said what to change;
+  Claude wrote it
 - the tests for those changes: the `aux_sort` calls and new tests in
   `tests/test_aux.c`, and the 12 `store_between` tests in
   `tests/test_store.c`. I wrote the list of cases; Claude wrote the code

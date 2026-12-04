@@ -100,9 +100,36 @@ static void test_print(void) {
     store_destroy(s);
 }
 
+/* the store grows past 1024, and report_print has no 1024 limit either */
+static void test_print_big(void) {
+    store_t *s = store_create();
+    for (int i = 0; i < 3000; i++) {
+        record_t r = rec(i, (float)(i % 100), STATE_IDLE);
+        store_insert(s, &r);
+    }
+
+    FILE *f = tmpfile();
+    int got = report_print(s, T0, T0 + 2999, f);
+    check_int("print 3000 readings: returns 3000",    got, 3000);
+
+    /* count the lines that were written */
+    rewind(f);
+    int lines = 0;
+    int c;
+    while ((c = fgetc(f)) != EOF) {
+        if (c == '\n') {
+            lines++;
+        }
+    }
+    check_int("print 3000 readings: 3000 lines",      lines, 3000);
+    fclose(f);
+    store_destroy(s);
+}
+
 int main(void) {
     test_collect();
     test_print();
+    test_print_big();
 
     printf("\n%d of %d tests passed\n", total - failures, total);
     return failures ? 1 : 0;

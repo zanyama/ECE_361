@@ -130,12 +130,16 @@ and the `uint32_t` status word. Key: humidity rounded down to a whole
 percent.
 
 ### The tree
-The tree lives in store.c. Nodes come from a fixed pool, nodes[STORE_CAP],
-inside struct store; there is no malloc. record_compare decides left or right:
-a smaller key goes left, a larger key goes right, an equal key shares the
-node. The key is humidity floored to a whole percent, so there are at most
-about 101 nodes. The store holds 1024 records (STORE_CAP); after that
-store_insert returns -1 and main prints an error and exits 1.
+The tree lives in store.c. The nodes are in an array on the heap, nodes[], and
+the records in another, entries[]; both start with room for 64 (STORE_START)
+and double with realloc when full, like aux. record_compare decides left or
+right: a smaller key goes left, a larger key goes right, an equal key shares
+the node. The key is humidity floored to a whole percent, so there are at most
+about 101 nodes. Links between nodes and entries are indexes into the arrays,
+-1 for none, not pointers: realloc can move an array, and an index is still
+right after the move while a pointer would point at freed memory. If realloc
+fails, store_insert returns -1 and the store is unchanged; main prints an
+error and exits 1.
 
 ### Duplicate keys
 A list per node. There is one node per key and each node has a linked list of
@@ -144,8 +148,8 @@ tick order. store_find goes to the node and visits the whole list. A count
 wouldn't do, because the report needs each reading's timestamp and
 temperature. Weakness left: a key with many readings has a long list and find
 walks all of it. I didn't fix it because humidity is floored to a whole
-percent, so there are few distinct keys and the lists are bounded by the 1024
-cap.
+percent, so there are few distinct keys (about 101), but each list can grow as
+long as the run does.
 
 ## The aux array
 aux stores the humidity values (floats) in a heap array. It starts with room
@@ -271,9 +275,15 @@ the sorted array because the assignment asks for binary search, and because a
 real device would answer many questions.
 
 ## Known limits
-- The store holds 1024 records (`STORE_CAP`). The 1025th makes `store_insert`
-  return -1, and `main` prints an error and exits 1. Fix: a growing store
-  with index links instead of pointers.
+- The store grows by doubling, so the only limit is memory (and `int` for the
+  count). A run of 2000 ticks, which used to stop at 1024, now works
+  (`long_test.txt`, kept out of git). `report_print` prints as it reads, so
+  a window can hold any number of records.
+- `scenario_at` takes the line it found last tick and starts there, so the
+  whole run is O(ticks + lines). Asking it about an earlier tick with a later
+  `from` would skip lines; `main` only moves forward. A scenario file is
+  still limited to 1000 data lines (`SCENARIO_MAX_LINES`), but its ticks can
+  go as far as the `int` lets them.
 - `store_between` binary searches `entries[]` by timestamp, so it is only
   right because `main` inserts one record per tick, in time order.
   `store_insert` now enforces it: a record older than the last one is refused

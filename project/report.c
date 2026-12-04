@@ -39,6 +39,22 @@ int report_collect(const store_t *s, time_t t0, time_t t1, record_t *out, int ma
     return w.n;
 }
 
+/* what report_print passes through to print_one */
+typedef struct {
+    FILE *out;
+    int   n;            /* lines printed so far */
+} print_ctx_t;
+
+/* prints one report line */
+static void print_one(const record_t *r, void *ctx) {
+    print_ctx_t *pc = ctx;
+    char when[CLOCK_BUF_SIZE];
+    clock_format(r->reading.timestamp, when, sizeof when);
+    fprintf(pc->out, "%s  %-10s  %5.1f C  %5.1f %%RH\n", when,
+            fsm_state_name(r->state), r->reading.temp_c, r->reading.rh_pct);
+    pc->n++;
+}
+
 int report_print(const store_t *s, time_t t0, time_t t1, FILE *out) {
     if (s == NULL || out == NULL) {
         return -1;
@@ -50,21 +66,15 @@ int report_print(const store_t *s, time_t t0, time_t t1, FILE *out) {
         return 0;
     }
 
-    static record_t recs[REPORT_MAX]; //(static: 24 KB is big for the stack)
-    int n = report_collect(s, t0, t1, recs, REPORT_MAX);
+    /* print each record as store_between hands it over: no array, so a
+       window of any size works (the store can grow past REPORT_MAX) */
+    print_ctx_t pc = { out, 0 };
+    store_between(s, t0, t1, print_one, &pc);
 
-    if (n == 0) {
+    if (pc.n == 0) {
         fprintf(out, "report: no readings in the window\n");
         return 0;
     }
 
-    for (int i = 0; i < n; i ++) {
-        char when[CLOCK_BUF_SIZE];
-        clock_format(recs[i].reading.timestamp, when, sizeof when);
-        fprintf(out, "%s  %-10s  %5.1f C  %5.1f %%RH\n", when,
-        fsm_state_name(recs[i].state),
-        recs[i].reading.temp_c, recs[i].reading.rh_pct);
-    }
-
-    return n;
+    return pc.n;
 }

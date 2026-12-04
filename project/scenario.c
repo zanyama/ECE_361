@@ -3,14 +3,21 @@
 #include <stdio.h>
 #include <math.h>     /* isfinite */
 
-// index of the line in effect, at this tick
-int scenario_at(const scenario_t *scenario, int tick) {
+// index of the line in effect, at this tick. The caller passes the answer
+// it got for the previous tick (0 the first time), so each call only looks at
+// the lines from there on: the whole run costs O(ticks + lines), not
+// O(ticks * lines)
+int scenario_at(const scenario_t *scenario, int tick, int from) {
 
-    // line 0 is tick 0 (load checks it), so its always in effect
+    // line 0 is tick 0 (load checks it), so its always in effect;
+    // a bad "from" starts over at the top
     int answer = 0;
+    if (from > 0 && from < scenario->num_lines) {
+        answer = from;
+    }
 
-    // go through each line, if the tick is at or before the given tick, keep advancing
-    for (int i = 0; i < scenario->num_lines; i ++) {
+    // go through each line from there, if the tick is at or before the given tick, keep advancing
+    for (int i = answer; i < scenario->num_lines; i ++) {
         if (scenario->lines[i].tick <= tick) {
             answer = i;
         }

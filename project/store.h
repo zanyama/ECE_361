@@ -50,18 +50,20 @@ store_visit_t: a function the store calls once per record, for
 */
 typedef void (*store_visit_t)(const record_t *r, void *ctx);
 
-/* store_create: a new, empty store, or NULL if none is free */
+/* store_create: a new, empty store, or NULL if none is free or memory runs out */
 store_t *store_create(void);
 
-/* store_destroy: gives the store back; NULL does nothing */
+/* store_destroy: gives the store back and frees its arrays; NULL does nothing */
 void store_destroy(store_t *s);
 
 /*
 store_insert: copies r into the store, in order
 
-    Returns: 0, or -1 if s or r is NULL, the store is full, or r's timestamp
-             is older than the last record's (equal is fine). store_between
-             needs the records in time order, so the store keeps them that way.
+    Returns: 0, or -1 if s or r is NULL, memory ran out while the store grew,
+             or r's timestamp is older than the last record's (equal is fine).
+             store_between needs the records in time order, so the store keeps
+             them that way. The store has no fixed size: it starts with room
+             for 64 records and doubles when full. On -1 it is unchanged.
 */
 int store_insert(store_t *s, const record_t *r);
 
