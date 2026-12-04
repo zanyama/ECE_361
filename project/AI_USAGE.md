@@ -90,6 +90,8 @@ TODO steps; I wrote the function bodies):
   `tests/test_store.c`, and a loop in `tests/test_fsm.c` that checks every
   `fsm_table` cell is filled in. Claude wrote them because I couldn't run
   them from where I was
+- `store_insert` refuses a record older than the last one (12-04, a code
+  review finding), with its tests, the `store.h` comment and a SPEC sentence
 - the tests for those changes: the `aux_sort` calls and new tests in
   `tests/test_aux.c`, and the 12 `store_between` tests in
   `tests/test_store.c`. I wrote the list of cases; Claude wrote the code

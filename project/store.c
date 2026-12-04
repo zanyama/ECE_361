@@ -103,6 +103,12 @@ int store_insert(store_t *s, const record_t *r) {
         return -1;
     }
 
+    // store_between binary-searches entries[] by time, so they must stay in
+    // time order: refuse a record older than the one before it
+    if (s->n > 0 && r->reading.timestamp < s->entries[s->n - 1].record.reading.timestamp) {
+        return -1;
+    }
+
     // 1: the record goes into the next free entry
     struct entry *e = &s->entries[s->n];
     e->record = *r;

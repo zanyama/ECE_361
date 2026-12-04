@@ -59,7 +59,9 @@ void store_destroy(store_t *s);
 /*
 store_insert: copies r into the store, in order
 
-    Returns: 0, or -1 if s or r is NULL or the store is full
+    Returns: 0, or -1 if s or r is NULL, the store is full, or r's timestamp
+             is older than the last record's (equal is fine). store_between
+             needs the records in time order, so the store keeps them that way.
 */
 int store_insert(store_t *s, const record_t *r);
 

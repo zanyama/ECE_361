@@ -354,6 +354,21 @@ int main(void) {
     /* NULL arguments */
     check_int("insert NULL store", store_insert(NULL, &a), -1);
     check_int("insert NULL record", store_insert(s, NULL), -1);
+
+    /* time order: an older timestamp is refused, an equal one is fine */
+    store_t *t = store_create();
+    a = make(50.0f);
+    a.reading.timestamp = 100;
+    check_int("time: first at 100", store_insert(t, &a), 0);
+    a.reading.timestamp = 99;
+    check_int("time: 99 after 100 is refused", store_insert(t, &a), -1);
+    check_int("time: refused record not stored", store_count(t), 1);
+    a.reading.timestamp = 100;
+    check_int("time: equal timestamp is accepted", store_insert(t, &a), 0);
+    a.reading.timestamp = 101;
+    check_int("time: later timestamp is accepted", store_insert(t, &a), 0);
+    check_int("time: count 3", store_count(t), 3);
+    store_destroy(t);
     check_int("count NULL", store_count(NULL), 0);
 
     store_destroy(s);

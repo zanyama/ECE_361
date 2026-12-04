@@ -268,8 +268,10 @@ real device would answer many questions.
   return -1, and `main` prints an error and exits 1. Fix: a growing store
   with index links instead of pointers.
 - `store_between` binary searches `entries[]` by timestamp, so it is only
-  right because `main` inserts one record per tick, in time order. Records
-  that could arrive out of order would need a sort first. (The first version
+  right because `main` inserts one record per tick, in time order.
+  `store_insert` now enforces it: a record older than the last one is refused
+  (-1); an equal timestamp is fine. Records that could arrive out of order
+  would need a sort first. (The first version
   of the report walked every record and sorted the window: O(n + m^2).)
 - `aux` is sorted once at the end, not on every insert. `aux_find` and
   `aux_count_above` sort first if an add came after the last sort (a flag
