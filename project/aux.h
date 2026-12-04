@@ -26,25 +26,34 @@ void    aux_destroy(aux_t *a);
 
 /* Takes:   an array and a value to add.
  * Returns: 0 on success; -1 if a is NULL or memory runs out.
- *          The value goes in its sorted place (after any equal values), so the
- *          array is always smallest first. Doubles the room first if full.
+ *          The value goes at the end of the array, not in sorted order: O(1).
+ *          Doubles the room first if full.
  *          On -1 the array is unchanged. */
 int     aux_add(aux_t *a, float v);
+
+/* Takes:   an array from aux_create, or NULL.
+ * Returns: nothing. Sorts the values in place, smallest first: O(n log n).
+ *          NULL does nothing. */
+void    aux_sort(aux_t *a);
 
 /* Takes:   an array, a value to look for, and where to put its index (may be NULL).
  * Returns: 0 if v is in the array, storing one index where it sits in *index;
  *          -1 if it isn't, or a is NULL or empty, and *index is unchanged.
- *          Binary search: O(log n). */
+ *          Binary search: O(log n).
+ * Assumes: aux_sort was called after the last aux_add. Before that, the search
+ *          can miss a value that is in the array. */
 int     aux_find(const aux_t *a, float v, size_t *index);
 
 /* Takes:   an array and a threshold.
  * Returns: how many values are strictly greater than threshold; 0 for NULL.
- *          Binary search: O(log n). */
+ *          Binary search: O(log n).
+ * Assumes: aux_sort was called after the last aux_add. */
 size_t  aux_count_above(const aux_t *a, float threshold);
 
 /* Takes:   an array, an index, and where to put the value.
- * Returns: 0 and stores the value at index i in *v (0 = smallest);
- *          -1 if a or v is NULL or i is out of range, and *v is unchanged. */
+ * Returns: 0 and stores the value at index i in *v (0 = smallest after aux_sort);
+ *          -1 if a or v is NULL or i is out of range, and *v is unchanged.
+ * Assumes: aux_sort was called after the last aux_add if "smallest" matters. */
 int     aux_get(const aux_t *a, size_t i, float *v);
 
 /* Takes:   an array.

@@ -74,7 +74,9 @@ static void test_grow_and_sort(void) {
     check_int("5th add: capacity doubles to 8", (int)aux_capacity(a), 8);
     aux_add(a, in[5]);
     check_int("6 adds: count 6",               (int)aux_count(a), n);
-    check_int("6 adds: sorted",                is_sorted(a), 1);
+    check_int("6 adds: not sorted before aux_sort", is_sorted(a), 0);
+    aux_sort(a);
+    check_int("6 adds: sorted after aux_sort", is_sorted(a), 1);
 
     aux_get(a, 0, &v);
     check_int("smallest is first (12.0)",      v == 12.0f, 1);
@@ -96,6 +98,7 @@ static void test_find(void) {
     for (int i = n - 1; i >= 0; i--) {   /* backwards on purpose */
         aux_add(a, in[i]);
     }
+    aux_sort(a);
 
     check_int("find first value",              aux_find(a, 30.0f, &idx), 0);
     check_int("find first value: index 0",     (int)idx, 0);
@@ -114,6 +117,7 @@ static void test_find(void) {
     /* duplicates: any one of them is fine, but it must hold that value */
     aux_add(a, 50.0f);
     aux_add(a, 50.0f);
+    aux_sort(a);
     check_int("find a duplicate",              aux_find(a, 50.0f, &idx), 0);
     aux_get(a, idx, &v);
     check_int("duplicate index holds 50.0",    v == 50.0f, 1);
@@ -131,6 +135,7 @@ static void test_count_above(void) {
     for (int i = 0; i < n; i++) {
         aux_add(a, in[i]);
     }
+    aux_sort(a);
 
     check_int("above 70: 3 (70.0 itself doesn't count)", (int)aux_count_above(a, 70.0f), 3);
     check_int("above below-all: all 6",        (int)aux_count_above(a, 10.0f), n);
@@ -148,8 +153,62 @@ static void test_many(void) {
     }
     check_int("100 adds: count 100",           (int)aux_count(a), 100);
     check_int("100 adds: capacity 128",        (int)aux_capacity(a), 128);
+    aux_sort(a);
     check_int("100 adds: sorted",              is_sorted(a), 1);
     check_int("100 adds: above 69 is 30",      (int)aux_count_above(a, 69.0f), 30);
+    aux_destroy(a);
+}
+
+/* aux_add only appends: values stay in the order they were added until aux_sort */
+static void test_append_order(void) {
+    aux_t *a = aux_create();
+    float v;
+
+    aux_add(a, 30.0f);
+    aux_add(a, 10.0f);
+    aux_add(a, 20.0f);
+
+    aux_get(a, 0, &v);
+    check_int("append: index 0 is the first added (30)",  v == 30.0f, 1);
+    aux_get(a, 1, &v);
+    check_int("append: index 1 is the second added (10)", v == 10.0f, 1);
+    aux_get(a, 2, &v);
+    check_int("append: index 2 is the third added (20)",  v == 20.0f, 1);
+
+    aux_destroy(a);
+}
+
+/* aux_sort: scrambled input, every index holds its value, plus the edge cases */
+static void test_sort(void) {
+    aux_t *a = aux_create();
+    float v;
+    int all_right = 1;
+
+    aux_sort(NULL);                                  /* must not crash */
+    aux_sort(a);                                     /* empty: must not crash */
+    check_int("sort empty: count stays 0",     (int)aux_count(a), 0);
+
+    for (int i = 0; i < 100; i++) {
+        aux_add(a, (float)((i * 37) % 100));         /* 0..99, scrambled */
+    }
+    aux_sort(a);
+    for (int i = 0; i < 100; i++) {
+        aux_get(a, (size_t)i, &v);
+        if (v != (float)i) {
+            all_right = 0;
+        }
+    }
+    check_int("sort: index i holds value i (0..99)", all_right, 1);
+    check_int("sort: count unchanged",         (int)aux_count(a), 100);
+
+    aux_sort(a);                                     /* already sorted: stays sorted */
+    check_int("sort twice: still sorted",      is_sorted(a), 1);
+
+    aux_add(a, 5.0f);                                /* a late add, then sort again */
+    aux_sort(a);
+    check_int("add after sort, sort again: sorted", is_sorted(a), 1);
+    check_int("add after sort: count 101",     (int)aux_count(a), 101);
+
     aux_destroy(a);
 }
 
@@ -159,6 +218,8 @@ int main(void) {
     test_find();
     test_count_above();
     test_many();
+    test_append_order();
+    test_sort();
 
     printf("\n%d of %d tests passed\n", total - failures, total);
     return failures ? 1 : 0;

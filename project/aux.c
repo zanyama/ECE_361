@@ -1,6 +1,7 @@
 /* aux.c: the sorted dynamic array. The values live in one array on the heap
  * that starts with room for AUX_START and doubles with realloc when full.
- * It is kept sorted on every add, so binary search always works.
+ * aux_add appends in O(1) and aux_sort sorts once, so binary search works
+ * after the sort.
  *
  * Skeleton by Claude (the struct, the signatures, the steps); the bodies
  * are mine. */
@@ -16,7 +17,7 @@ struct aux {
 };
 
 /* the index of the first value that is > v, or count if there is none.
- * Used by aux_add (a new value goes after its equals) and by aux_count_above.
+ * Used by aux_count_above.
  * Only this file can call it (static). */
 static size_t upper_bound(const aux_t *a, float v) {
     size_t lo = 0;
@@ -92,16 +93,25 @@ int aux_add(aux_t *a, float v) {
         a->capacity = new_cap;
     }
 
-    size_t pos = upper_bound(a, v);
-
-    for (size_t i = a->count; i > pos; i --) {
-        a->data[i] = a->data[i - 1];
-    }
-
-    a->data[pos] = v;
-    a->count++;
+    a->data[a->count] = v;     /* the next free slot */
+    a->count++;                /* one more value held */
 
     return 0;
+}
+
+/* qsort comparison: smaller float first */
+static int compare_float(const void *x, const void *y) {
+    float a = *(const float *)x;
+    float b = *(const float *)y;
+    return (a > b) - (a < b);
+}
+
+/* sorts the values in place, smallest first */
+void aux_sort(aux_t *a) {
+    if (a == NULL) {
+        return;
+    }
+    qsort(a->data, a->count, sizeof *a->data, compare_float);
 }
 
 int aux_find(const aux_t *a, float v, size_t *index) {

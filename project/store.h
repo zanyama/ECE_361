@@ -85,6 +85,20 @@ store_walk: visits every record in key order (in-order walk)
 void store_walk(const store_t *s, store_visit_t visit, void *ctx);
 
 /*
+store_between: visits every record with t0 <= timestamp <= t1, oldest first
+
+    Takes:   a store, the window t0 and t1 (Unix timestamps), a visit
+             function, and ctx
+    Returns: nothing. Does nothing if s or visit is NULL, or if t0 is after t1.
+             Binary search for t0 over the records in the order they were
+             inserted, then a read forward: O(log n + m) for m records in the
+             window. No sort is needed.
+    Assumes: records were inserted in time order (main inserts one per tick),
+             so the timestamps never go down. Both ends are included.
+*/
+void store_between(const store_t *s, time_t t0, time_t t1, store_visit_t visit, void *ctx);
+
+/*
 store_height: the height of the tree, in nodes (one node per key): 0
               when empty, 1 with one key, however many records share it.
               The tree is not balanced: keys that only rise (or only

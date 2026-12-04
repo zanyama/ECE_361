@@ -220,6 +220,30 @@ void store_walk(const store_t *s, store_visit_t visit, void *ctx) {
     walk_node(s->root, visit, ctx);
 }
 
+void store_between(const store_t *s, time_t t0, time_t t1, store_visit_t visit, void *ctx) {
+    if (s == NULL || visit == NULL) {
+        return;
+    }
+
+    /* binary search: the first entry with timestamp >= t0 */
+    int lo = 0;
+    int hi = s->n;
+    while (lo < hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (s->entries[mid].record.reading.timestamp < t0) {
+            lo = mid + 1;
+        }
+        else {
+            hi = mid;
+        }
+    }
+
+    /* visit forward until past t1 */
+    for (int i = lo; i < s->n && s->entries[i].record.reading.timestamp <= t1; i++) {
+        visit(&s->entries[i].record, ctx);
+    }
+}
+
 static int node_height(const struct node *nd) {
     if (nd == NULL) {
         return 0;

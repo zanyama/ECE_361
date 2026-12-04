@@ -238,6 +238,89 @@ static void test_dup_order(void) {
     store_destroy(s);
 }
 
+/* store_between: the records in [t0, t1], in time order. Humidity is scrambled so the
+ * tree's key order is NOT the time order: a pass means it reads by time. */
+#define B0 1000   /* timestamp of the first reading */
+
+static store_t *ten_scrambled(void) {
+    store_t *s = store_create();
+    float rh[] = { 80.0f, 20.0f, 60.0f, 40.0f, 90.0f, 10.0f, 70.0f, 30.0f, 50.0f, 55.0f };
+    for (int i = 0; i < 10; i++) {
+        record_t r = make(rh[i]);
+        r.reading.timestamp = B0 + i;
+        store_insert(s, &r);
+    }
+    return s;
+}
+
+/* true if got holds exactly the ticks first..last, in order */
+static int ticks_are(const stamps_t *got, int first, int last) {
+    if (got->n != last - first + 1) {
+        return 0;
+    }
+    for (int i = 0; i < got->n; i++) {
+        if (got->t[i] != B0 + first + i) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static void test_between(void) {
+    store_t *e = store_create();
+    stamps_t got = { {0}, 0 };
+
+    store_between(e, B0, B0 + 100, remember_stamp, &got);
+    check_int("between: empty store visits nothing", got.n, 0);
+    store_destroy(e);
+
+    store_t *s = ten_scrambled();
+
+    got.n = 0;
+    store_between(s, B0 + 2, B0 + 6, remember_stamp, &got);
+    check_int("between: 2..6 gives ticks 2,3,4,5,6 in order", ticks_are(&got, 2, 6), 1);
+
+    got.n = 0;
+    store_between(s, B0 - 50, B0 - 1, remember_stamp, &got);
+    check_int("between: window before all data: 0", got.n, 0);
+
+    got.n = 0;
+    store_between(s, B0 + 10, B0 + 50, remember_stamp, &got);
+    check_int("between: window after all data: 0", got.n, 0);
+
+    got.n = 0;
+    store_between(s, B0 + 4, B0 + 4, remember_stamp, &got);
+    check_int("between: t0 == t1 on a tick gives that one record", ticks_are(&got, 4, 4), 1);
+
+    got.n = 0;
+    store_between(s, B0 + 4, B0 + 4 - 1, remember_stamp, &got);
+    check_int("between: t0 after t1 visits nothing", got.n, 0);
+
+    got.n = 0;
+    store_between(s, B0 - 100, B0 + 100, remember_stamp, &got);
+    check_int("between: the whole range gives all 10 in order", ticks_are(&got, 0, 9), 1);
+
+    got.n = 0;
+    store_between(s, B0, B0 + 9, remember_stamp, &got);
+    check_int("between: both ends included (first and last tick)", ticks_are(&got, 0, 9), 1);
+
+    got.n = 0;
+    store_between(s, B0, B0, remember_stamp, &got);
+    check_int("between: window of just the first tick", ticks_are(&got, 0, 0), 1);
+
+    got.n = 0;
+    store_between(s, B0 + 9, B0 + 9, remember_stamp, &got);
+    check_int("between: window of just the last tick", ticks_are(&got, 9, 9), 1);
+
+    got.n = 0;
+    store_between(NULL, B0, B0 + 9, remember_stamp, &got);
+    check_int("between: NULL store visits nothing", got.n, 0);
+    store_between(s, B0, B0 + 9, NULL, &got);
+    check_int("between: NULL visit does nothing", got.n, 0);
+
+    store_destroy(s);
+}
+
 int main(void) {
     /* record_compare */
     record_t a = make(45.2f), b = make(45.7f);
@@ -278,6 +361,7 @@ int main(void) {
     test_height();
     test_one_node_per_key();
     test_dup_order();
+    test_between();
 
     printf("\n%d of %d tests passed\n", total - failures, total);
     return failures ? 1 : 0;

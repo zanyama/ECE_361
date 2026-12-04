@@ -307,6 +307,9 @@ int main(int argc, char *argv[]) {
         }
     }
 
+    /* the loop is over and aux is only read below, so sort it once now */
+    aux_sort(aux);
+
     /* a run that stopped early prints no report or summary: it would look
        complete but be missing readings */
     if (exit_code == 0 && report_mode) {
