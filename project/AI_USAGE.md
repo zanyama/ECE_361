@@ -158,6 +158,13 @@ TODO steps; I wrote the function bodies):
   read", `bad_long_line` and `bad_switch_sign` now test the check they are
   named for, the reentrancy tests grow the store mid-visit, comments in
   `store.h`, `report.h`, SPEC, `tests/regress.sh`
+- from a final review of the whole project (12-05, which I asked for): a
+  card swiped on the tick COMPLETE times out was lost, so `run_events` now
+  checks COMPLETE's timer before the switches (`scenarios/card_on_idle.txt`,
+  which fails on the old code); the "destroy empty" tests in
+  `tests/test_store.c`; the missing credits in the `main.c` and `aux.c`
+  headers; two comments; SPEC: two switches in one tick, CRLF and `+` signs
+  in Known limits, and the duplicate-keys reason
 - the tests for the `aux_sort` and `store_between` changes above: the `aux_sort` calls and new tests in
   `tests/test_aux.c`, and the 12 `store_between` tests in
   `tests/test_store.c`. I wrote the list of cases; Claude wrote the code

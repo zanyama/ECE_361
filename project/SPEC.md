@@ -101,6 +101,20 @@ Actions (lamp = AUTH LED, bit 1; pump = PUMP LED, bit 0):
   state never counts, however it was entered, so COMPLETE always lasts 5 ticks
   and the AUTHORIZED timeout is exactly 60. Before the fix, COMPLETE after
   LIMIT_REACHED showed 5 ticks but after HANG_UP only 4.
+  COMPLETE's timer is checked first, before the switches (nothing else
+  leaves COMPLETE, so the count is the same), so a card swiped on the tick
+  it goes back to IDLE starts the next sale. Before 12-05 that card was
+  handled while still COMPLETE and lost, though the trace said IDLE. A card
+  on the AUTH_TIMEOUT tick is still ignored: it was swiped while AUTHORIZED,
+  where CARD means nothing. scenarios/card_on_idle.txt tests both.
+
+- Two switches in one tick: run_events handles them in a fixed order:
+  temperature, CARD, HANG_UP, TRIGGER pressed, TRIGGER released. So CARD
+  and TRIGGER together (0x3) authorize and start pumping in that tick; CARD
+  and HANG_UP together (0x5, 0x7) authorize and then cancel (IDLE); HANG_UP
+  and TRIGGER together while AUTHORIZED cancel the sale before the squeeze.
+  The fixed order makes the result the same every time. No scenario tests
+  these.
 
 - Unexpected input: A switch that changes in a state where it means nothing
   does nothing: the state stays the same and the action is NONE. This is the
@@ -151,8 +165,8 @@ error and exits 1.
 A list per node. There is one node per key and each node has a linked list of
 its records. A new record is appended at the end (last), so each list stays in
 tick order. store_find goes to the node and visits the whole list. A count
-wouldn't do, because the report needs each reading's timestamp and
-temperature. Weakness left: a key with many readings has a long list and find
+wouldn't do, because store_find and store_walk hand back each record (its
+timestamp, temperature and state), not just how many there are. Weakness left: a key with many readings has a long list and find
 walks all of it. I didn't fix it because humidity is floored to a whole
 percent, so there are few distinct keys (about 101), but each list can grow as
 long as the run does.
@@ -293,8 +307,13 @@ real device would answer many questions.
   its own is skipped. Put long notes on their own line.
 - No test makes a read error happen in the middle of a line (a script can't);
   the directory check covers a read that fails on the first byte.
-  `report_collect` copies at most `max` but returns the whole count, so a
+- `report_collect` copies at most `max` but returns the whole count, so a
   caller can see when some didn't fit.
+- A file saved with Windows (CRLF) line endings works, but the '\r' counts
+  toward the 254 characters, so such a line may hold only 253.
+- A `+` sign is accepted where `strtoll` accepts one: `+1` or `-0` as a
+  tick, `start +1791273600`, and `--report +1791273600`; a leading space
+  in a `--report` argument too. The switches field takes no sign.
 - A run is limited to ticks 0..1,000,000 (`SCENARIO_MAX_TICK`, about 11.5
   days), so a typo in the last tick can't run for hours and fill memory. The
   store and aux grow with the run's length.

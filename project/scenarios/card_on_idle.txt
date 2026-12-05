@@ -1,0 +1,18 @@
+# card_on_idle.txt: a card swiped on the tick a timer sends the pump back to IDLE (written by Claude)
+# COMPLETE lasts 5 ticks and is checked before the switches, so a card on
+# the tick it goes back to IDLE starts the next sale. (Before the fix the
+# card was handled while still COMPLETE and lost: the trace said IDLE.)
+# A card swiped on the AUTH_TIMEOUT tick is still ignored: it was swiped
+# while AUTHORIZED, where CARD means nothing (SPEC).
+start 1791273600                # 2026-10-06 08:00:00 UTC
+# tick  temp   rh    switches
+0       25.0   50.0  0x0
+1       25.0   50.0  0x1      # CARD: AUTHORIZED
+2       25.0   50.0  0x2      # squeeze: PUMPING
+4       25.0   50.0  0x4      # HANG_UP: COMPLETE (ticks 4..8)
+5       25.0   50.0  0x0      # release
+9       25.0   50.0  0x1      # tick 9: DONE_TIMEOUT, IDLE, then this CARD: AUTHORIZED
+10      25.0   50.0  0x0      # release; nobody squeezes, 60 ticks (10..69)
+69      25.0   50.0  0x1      # CARD on the AUTH_TIMEOUT tick: ignored, IDLE
+70      25.0   50.0  0x0
+72      25.0   50.0  0x0      # still IDLE

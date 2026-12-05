@@ -4,7 +4,9 @@
  * after the sort.
  *
  * Skeleton by Claude (the struct, the signatures, the steps); the bodies
- * are mine. */
+ * are mine, except Claude's `sorted` flag and lazy sort (aux_sort,
+ * aux_find and aux_count_above sorting first) and the isfinite refusal in
+ * aux_add. */
 
 #include <stdlib.h>
 #include <math.h>     /* isfinite */
@@ -12,7 +14,7 @@
 
 /* the only place the fields are visible; everyone else sees aux_t * */
 struct aux {
-    float *data;        /* the values on the heap, smallest first */
+    float *data;        /* the values on the heap: in add order until aux_sort, then smallest first */
     size_t count;       /* values held; also the index of the next free slot */
     size_t capacity;    /* room in data right now; it doubles when full */
     int sorted;         /* 1 if data is in order; aux_add clears it, aux_sort sets it */

@@ -169,7 +169,7 @@ static int read_line(FILE *f, char *buff, size_t size, char *first,
 
 
 /* Read a text file and fill in *scenario with the start time and the
-data lines. Return 0 if the file is good, −1 if it can't be opened, or the
+data lines. Return 0 if the file is good, −1 if it can't be opened or read, or the
 number of the first bad line */
 
 int scenario_load(const char *file, scenario_t *scenario) {

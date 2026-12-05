@@ -577,6 +577,15 @@ int main(void) {
     check_int("create", s != NULL, 1);
     check_int("empty: count", store_count(s), 0);
 
+    /* destroying an empty tree (ASSIGNMENT section 6): no crash, count 0,
+       and a new store can still be made afterwards */
+    store_t *empty = store_create();
+    store_destroy(empty);
+    check_int("destroy empty: count 0", store_count(empty), 0);
+    empty = store_create();
+    check_int("destroy empty: create again", empty != NULL, 1);
+    store_destroy(empty);
+
     a = make(50.0f);
     check_int("insert", store_insert(s, &a), 0);
     check_int("1 insert: count", store_count(s), 1);

@@ -10,7 +10,10 @@
  * in the loop stops it and still frees the store and aux), and the checks on
  * store_insert, aux_add and the two register writes. On 12-04, at my request,
  * Claude added the aux_sort call after the loop, and the `held` flag that lets
- * a squeeze held through a heat pause carry on pumping (the rule is mine). */
+ * a squeeze held through a heat pause carry on pumping (the rule is mine).
+ * Also Claude's: the idle_ticks reset on TEMP_OK, the fflush/ferror check on
+ * the output, line_idx (scenario_at's start index), and on 12-05 checking
+ * COMPLETE's timer before the switches, so a card on that tick isn't lost. */
 
 #include <stdio.h>
 #include <stdlib.h>     /* strtoll */
@@ -144,6 +147,18 @@ static void run_events(pump_t *p, uint32_t switches, uint32_t pressed, uint32_t 
        started them (fix by Claude) */
     fsm_state_t was = p->state;
 
+    /* COMPLETE's 5 ticks are checked first, before the switches: then a
+       card swiped on the tick it goes back to IDLE starts a new sale
+       instead of being lost in COMPLETE. Nothing but DONE_TIMEOUT leaves
+       COMPLETE, so a tick that starts in COMPLETE also ends there, and the
+       count is the same as checking at the end (fix by Claude) */
+    if (p->state == STATE_COMPLETE) {
+        p->done_ticks++;
+        if (p->done_ticks >= DONE_TIMEOUT_TICKS) {
+            step(p, EVENT_DONE_TIMEOUT);
+        }
+    }
+
     if (!p->too_hot && temp_c > TEMP_HIGH_C) {
         p->too_hot = 1;
         step(p, EVENT_TEMP_HIGH);
@@ -200,12 +215,6 @@ static void run_events(pump_t *p, uint32_t switches, uint32_t pressed, uint32_t 
         p->idle_ticks++;
         if (p->idle_ticks >= AUTH_TIMEOUT_TICKS) {
             step(p, EVENT_AUTH_TIMEOUT);
-        }
-    }
-    else if (p->state == STATE_COMPLETE && was == STATE_COMPLETE) {
-        p->done_ticks++;
-        if (p->done_ticks >= DONE_TIMEOUT_TICKS) {
-            step(p, EVENT_DONE_TIMEOUT);
         }
     }
     /* the sale is over: the next sale needs a new squeeze. Last, so a sale
