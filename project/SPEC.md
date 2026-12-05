@@ -288,6 +288,11 @@ real device would answer many questions.
 - A scenario file must be plain ASCII text without a byte-order mark. A file
   saved "UTF-8 with BOM" (Notepad can do this) starts with 3 extra bytes, so
   line 1 is "bad line 1" even though it looks right.
+- A data or `start` line longer than 254 characters is bad even when the
+  extra is only a `#` comment after the fields; the same comment on a line of
+  its own is skipped. Put long notes on their own line.
+- No test makes a read error happen in the middle of a line (a script can't);
+  the directory check covers a read that fails on the first byte.
   `report_collect` copies at most `max` but returns the whole count, so a
   caller can see when some didn't fit.
 - A run is limited to ticks 0..1,000,000 (`SCENARIO_MAX_TICK`, about 11.5
@@ -326,12 +331,14 @@ real device would answer many questions.
   `start1791273600`). Each field is read with `strtoll` / `strtof` /
   `strtoull`, which say where the number ends and report overflow; `sscanf`
   let fields run together and its overflow is undefined. A file that can't be read (a
-  directory, a disk error) gives "cannot open" instead of using part of it.
+  directory, a disk error) gives "cannot open or read" instead of using part of it.
   Each has a `scenarios/bad_*.txt`, and the unreadable file is the check
   "a directory as the file" in tests/regress.sh.
 - If writing the output fails (a full disk, a write error), `pump` says so
-  and exits 1. A closed pipe (`./pump file | head -1`) is different: the
-  system stops `pump` with SIGPIPE before it can say anything.
+  and exits 1. A closed pipe (`./pump file | head -1`) is different: by
+  default the system stops `pump` with SIGPIPE before it can say anything
+  (if the shell ignores SIGPIPE, the write fails and `pump` reports it; a
+  short run may finish writing before `head` closes the pipe and exit 0).
 - If a time can't be printed, the trace and the report show
   `XXXX-XX-XX XX:XX:XX` instead of garbage.
 - `store_insert` refuses a humidity that is nan or outside 0..100 %RH, the

@@ -1,1 +1,1 @@
-scenarios: cannot open
+scenarios: cannot open or read

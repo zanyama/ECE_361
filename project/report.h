@@ -22,7 +22,7 @@ report_collect: copies the records with t0 <= timestamp <= t1 into out,
     Takes:   a store, the window, an array, and how many it holds
     Returns: how many records are in the window (0 if none), even if that is
              more than max: then only the first max were copied. So the
-             return value can be larger than out: read only
+             return value can be larger than max: read only
              out[0 .. min(return, max) - 1].
              -1 if s or out is NULL, or t0 is after t1
 */

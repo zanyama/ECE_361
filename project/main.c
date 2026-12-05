@@ -245,7 +245,7 @@ int main(int argc, char *argv[]) {
     int rc = scenario_load(argv[1], &scen);
 
     if (rc == -1) {
-        fprintf(stderr, "%s: cannot open\n", argv[1]);
+        fprintf(stderr, "%s: cannot open or read\n", argv[1]);
         return 1;
     }
 

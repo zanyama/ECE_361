@@ -1,4 +1,5 @@
-# switches with a sign: bad line 4
+# switches with a sign: bad line 5 (-0x0, so the 0..7 range check can't
+# be what rejects it; only the sign check does)
 start 1791273600
 0 25.0 50.0 0x0
-1 25.0 50.0 -0x1
+1 25.0 50.0 -0x0

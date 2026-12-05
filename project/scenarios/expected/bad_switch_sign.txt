@@ -1,1 +1,1 @@
-scenarios/bad_switch_sign.txt: bad line 4
+scenarios/bad_switch_sign.txt: bad line 5

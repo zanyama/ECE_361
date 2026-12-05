@@ -473,21 +473,23 @@ static void insert_every(const record_t *r, void *ctx) {
    All timestamps are 0, so the copies are never older than the last record */
 static void test_visit_inserts(void) {
     store_t *s = store_create();
-    for (int i = 0; i < 10; i++) {
-        record_t r = make(50.0f);       /* one key, a list of 10 */
+    /* 40, so the inserts made during the visits pass 64 and then 128:
+       entries[] moves while visit_list and store_between are using it */
+    for (int i = 0; i < 40; i++) {
+        record_t r = make(50.0f);       /* one key, a list of 40 */
         store_insert(s, &r);
     }
 
     every_t ev = { s, 0, 0 };
     int n = store_find(s, 50, insert_every, &ev);
-    check_int("find + insert: returns the 10 that were there", n, 10);
-    check_int("find + insert: visits 10",                      ev.visited, 10);
-    check_int("find + insert: the 10 copies went in",          store_count(s), 20);
+    check_int("find + insert: returns the 40 that were there", n, 40);
+    check_int("find + insert: visits 40",                      ev.visited, 40);
+    check_int("find + insert: the 40 copies went in",          store_count(s), 80);
 
     every_t ev2 = { s, 0, 0 };
     store_between(s, 0, 0, insert_every, &ev2);
-    check_int("between + insert: visits the 20 that were there", ev2.visited, 20);
-    check_int("between + insert: the 20 copies went in",         store_count(s), 40);
+    check_int("between + insert: visits the 80 that were there", ev2.visited, 80);
+    check_int("between + insert: the 80 copies went in",         store_count(s), 160);
 
     store_destroy(s);
 }
@@ -527,6 +529,19 @@ static void test_walk_inserts(void) {
     store_walk(s, insert_one_up, &ev);
     check_int("walk + insert new key: visits the 1 there was", ev.visited, 1);
     check_int("walk + insert new key: the copy went in",       store_count(s), 2);
+    store_destroy(s);
+
+    /* 10 keys (0, 2, .. 18); each visit adds the key one up, a new node:
+       20 nodes passes 16, so nodes[] moves during the walk */
+    s = store_create();
+    for (int k = 0; k < 20; k += 2) {
+        r = make((float)k);
+        store_insert(s, &r);
+    }
+    every_t ev3 = { s, 0, 0 };
+    store_walk(s, insert_one_up, &ev3);
+    check_int("walk + insert 10 new keys: visits the 10 there were", ev3.visited, 10);
+    check_int("walk + insert 10 new keys: the 10 went in",           store_count(s), 20);
     store_destroy(s);
 
     /* keys 50 and 60; seeing 50 adds a 60. The walk reaches 60 after that,

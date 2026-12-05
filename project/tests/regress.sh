@@ -31,6 +31,7 @@ check() {   # check <name> <expected file> <expected exit code> <command...>
 # long_blank.txt is only a test if its line 3 really is 300 spaces (an
 # editor that trims trailing spaces on save would empty it without a word)
 if [ "$(sed -n 3p scenarios/long_blank.txt | wc -c)" -gt 255 ]; then
+    echo "PASS  scenario long_blank.txt still has its 300 spaces"
     pass=$((pass + 1))
 else
     echo "FAIL  scenario long_blank.txt: line 3 lost its spaces (an editor trimmed it?)"
@@ -48,8 +49,10 @@ for input in scenarios/*.txt; do
     check "$name" "scenarios/expected/$name" $rc ./pump "$input"
 done
 
-# a directory opens but can't be read: "cannot open", exit 1, not a run
-# on part of it
+# a directory opens but can't be read: "cannot open or read", exit 1, not
+# a run on part of it. (It fails on the first byte. A read error in the
+# middle of a line, which scenario_load also turns into -1, can't be made
+# from a script: no test covers that path)
 check "a directory as the file" scenarios/expected/directory.txt 1 ./pump scenarios
 
 # the --report runs all exit 0

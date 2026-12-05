@@ -154,6 +154,10 @@ TODO steps; I wrote the function bodies):
   line gives "cannot open" again (`read_line` had made it "bad line N"),
   a check in `tests/regress.sh` that `long_blank.txt` still has its
   spaces, a merged comment in `store.c`, a SPEC note on byte-order marks
+- from the seventh review (12-05, nothing important): "cannot open or
+  read", `bad_long_line` and `bad_switch_sign` now test the check they are
+  named for, the reentrancy tests grow the store mid-visit, comments in
+  `store.h`, `report.h`, SPEC, `tests/regress.sh`
 - the tests for the `aux_sort` and `store_between` changes above: the `aux_sort` calls and new tests in
   `tests/test_aux.c`, and the 12 `store_between` tests in
   `tests/test_store.c`. I wrote the list of cases; Claude wrote the code

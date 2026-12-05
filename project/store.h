@@ -87,7 +87,8 @@ int store_count(const store_t *s);
 store_find: finds every record with this key (duplicates are common)
 
     Takes:   a store, a key, a visit function (may be NULL), and ctx
-    Returns: how many records have that key; 0 if none or s is NULL.
+    Returns: how many records had that key when the call started (the
+             ones visited; a visit may add more); 0 if none or s is NULL.
              Calls visit(record, ctx) once for each one, in insert order.
 */
 int store_find(const store_t *s, int key, store_visit_t visit, void *ctx);
