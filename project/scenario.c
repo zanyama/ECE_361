@@ -314,10 +314,11 @@ int scenario_load(const char *file, scenario_t *scenario) {
         }
     }
 
-    // reading stopped because it failed (a directory, a disk error), not
-    // because the file ended: say the file couldn't be read, instead of
-    // using half of it
-    if (result == 0 && ferror(reading)) {
+    // reading failed (a directory, a disk error), not just ended: say the
+    // file couldn't be read, instead of using half of it. Even if a line
+    // was already called bad: it may only look bad because the error cut
+    // it short
+    if (ferror(reading)) {
         result = -1;
     }
 

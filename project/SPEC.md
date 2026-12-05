@@ -285,6 +285,9 @@ real device would answer many questions.
   its own), so the only limit is memory. A run of 2000 ticks, which used to
   stop at 1024, now works (`long_test.txt`, kept out of git). `report_print`
   prints as it reads, so a window can hold any number of records.
+- A scenario file must be plain ASCII text without a byte-order mark. A file
+  saved "UTF-8 with BOM" (Notepad can do this) starts with 3 extra bytes, so
+  line 1 is "bad line 1" even though it looks right.
   `report_collect` copies at most `max` but returns the whole count, so a
   caller can see when some didn't fit.
 - A run is limited to ticks 0..1,000,000 (`SCENARIO_MAX_TICK`, about 11.5

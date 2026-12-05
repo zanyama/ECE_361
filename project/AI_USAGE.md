@@ -150,7 +150,11 @@ TODO steps; I wrote the function bodies):
   visits add, hex temp/rh refused, a `_Static_assert` for 64-bit `time_t`,
   comments in `store.h` and `scenario.h`. Nine more scenarios, the
   directory check in `tests/regress.sh`, `test_walk_inserts`
-- the tests for those changes: the `aux_sort` calls and new tests in
+- the fixes from the sixth review (12-04): a read error in the middle of a
+  line gives "cannot open" again (`read_line` had made it "bad line N"),
+  a check in `tests/regress.sh` that `long_blank.txt` still has its
+  spaces, a merged comment in `store.c`, a SPEC note on byte-order marks
+- the tests for the `aux_sort` and `store_between` changes above: the `aux_sort` calls and new tests in
   `tests/test_aux.c`, and the 12 `store_between` tests in
   `tests/test_store.c`. I wrote the list of cases; Claude wrote the code
 - in `SPEC.md`: the state machine drawing, the State and Event columns of

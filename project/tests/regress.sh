@@ -28,6 +28,15 @@ check() {   # check <name> <expected file> <expected exit code> <command...>
     rm -f "$tmp"
 }
 
+# long_blank.txt is only a test if its line 3 really is 300 spaces (an
+# editor that trims trailing spaces on save would empty it without a word)
+if [ "$(sed -n 3p scenarios/long_blank.txt | wc -c)" -gt 255 ]; then
+    pass=$((pass + 1))
+else
+    echo "FAIL  scenario long_blank.txt: line 3 lost its spaces (an editor trimmed it?)"
+    fail=$((fail + 1))
+fi
+
 # a scenario named bad_*.txt must be rejected: pump exits 1. Every other
 # one must run cleanly: pump exits 0
 for input in scenarios/*.txt; do

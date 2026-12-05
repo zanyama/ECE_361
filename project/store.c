@@ -288,10 +288,9 @@ int store_count(const store_t *s) {
     return s->n;
 }
 
-/* calls visit on every record in one node's list, oldest first;
-   returns how many there were */
-/* visits node nd's records, only those with an index below end (the
-   count when the caller started). Records are added at the end of
+/* calls visit on node nd's records, oldest first, and returns how many it
+   visited: only those with an index below end (the count when the
+   caller started). Records are added at the end of
    entries[] and of their list, so the first index at or past end is a
    record a visit added: stop there, or a visit that inserts could make
    the list never end */
