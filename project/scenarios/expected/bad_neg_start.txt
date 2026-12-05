@@ -1,0 +1,1 @@
+scenarios/bad_neg_start.txt: bad line 2

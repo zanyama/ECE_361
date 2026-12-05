@@ -1,16 +1,22 @@
 /* copied from HW06 (the loop, the line checks, scenario_at). By Claude: the
  * nan/inf check (11-30); on 12-04 the field parsing with strtoll / strtof /
  * strtoull (read_ll, read_float, read_hex, rest_is_empty, which replace my
- * sscanf calls), the checks for trailing junk, a second start, a line too
- * long, values out of range, read errors, and the "from" index in
+ * sscanf calls), read_line (replaces fgets: reads each line whole, flags
+ * one too long or with a '\0' byte), the checks for trailing junk, a second
+ * start, a line too long, values out of range, read errors, and the "from" index in
  * scenario_at */
 #include "scenario.h"
 #include <stdio.h>
-#include <string.h>   /* strchr */
+#include <string.h>   /* strncmp */
 #include <ctype.h>    /* isspace, isxdigit */
 #include <stdlib.h>   /* strtoll, strtof, strtoull */
 #include <errno.h>    /* errno, ERANGE */
 #include <math.h>     /* isfinite, fabsf, HUGE_VALF */
+#include <time.h>     /* time_t */
+
+/* a start up to the year 9999 needs a 64-bit time_t; with 32 bits, anything
+   after 2038 would be cut down without a word */
+_Static_assert(sizeof(time_t) >= 8, "scenario_load needs a 64-bit time_t");
 
 // index of the line in effect, at this tick. The caller passes the answer
 // it got for the previous tick (0 the first time), so each call only looks at
@@ -77,6 +83,15 @@ static int read_float(const char **p, float *out) {
     skip_space(p);
     char *end;
     errno = 0;
+    // strtof also reads hex floats ("0x19" is 25.0): a switches value typed
+    // in the temp column would load as a temperature. Only decimal here
+    const char *q = *p;
+    if (*q == '+' || *q == '-') {
+        q++;
+    }
+    if (q[0] == '0' && (q[1] == 'x' || q[1] == 'X')) {
+        return 0;
+    }
     float v = strtof(*p, &end);
     int overflow = (errno == ERANGE && fabsf(v) == HUGE_VALF);
     if (end == *p || overflow || !field_ends(*end)) {
@@ -114,6 +129,45 @@ static int rest_is_empty(const char *p) {
 }
 
 
+/* reads one line, up to its '\n' or the end of the file, into buff (at
+   most size - 1 characters, then a '\0'). It always reads the whole line,
+   so the next call starts on the next one. *first is the line's first
+   non-space character ('\0' if it has none), even if that is past what fit.
+   *too_long is 1 if the line didn't fit; *has_nul is 1 if it holds a '\0'
+   byte (the parsing would stop there and miss the rest).
+   Returns 0 at the end of the file with nothing read, else 1 */
+static int read_line(FILE *f, char *buff, size_t size, char *first,
+                     int *too_long, int *has_nul) {
+    size_t len = 0;
+    int c;
+    int any = 0;
+
+    *first = '\0';
+    *too_long = 0;
+    *has_nul = 0;
+    while ((c = fgetc(f)) != EOF) {
+        any = 1;
+        if (c == '\n') {
+            break;
+        }
+        if (c == '\0') {
+            *has_nul = 1;
+        }
+        if (*first == '\0' && !isspace(c)) {
+            *first = (char) c;
+        }
+        if (len < size - 1) {
+            buff[len++] = (char) c;
+        }
+        else {
+            *too_long = 1;
+        }
+    }
+    buff[len] = '\0';
+    return any;
+}
+
+
 /* Read a text file and fill in *scenario with the start time and the
 data lines. Return 0 if the file is good, −1 if it can't be opened, or the
 number of the first bad line */
@@ -127,41 +181,36 @@ int scenario_load(const char *file, scenario_t *scenario) {
     }
 
     // create line buffer, initialize variables
-    char buff[256];          // holds one line of text
+    char buff[255];          // one line: up to 254 characters, then '\0'
     int line_num = 0;        // which file line we're on
     int have_start = 0;      // have we seen the "start" line yet?
     int result = 0;          // the first bad line
     scenario->num_lines = 0; // no data lines stored yet
 
     // read the file, one line at a time
-    while (fgets(buff, sizeof buff, reading) != NULL) {
+    char first;              // the line's first non-space character
+    int too_long, has_nul;
+    while (read_line(reading, buff, sizeof buff, &first, &too_long, &has_nul)) {
         line_num ++;
-        char first;
         long long value;
 
-        // blank: skip
-        if (sscanf(buff, " %c", &first) != 1)
-            continue;
-
-        // no '\n' and not the end of the file: the line didn't fit in buff,
-        // and the rest of it would be read as a new line. A comment: throw
-        // the rest away up to its '\n' and skip it. Anything else: bad
-        // line, stop
-        if (strchr(buff, '\n') == NULL && !feof(reading)) {
-            if (first != '#') {
-                result = line_num;
-                break;
-            }
-            int c;
-            while ((c = fgetc(reading)) != EOF && c != '\n') {
-                // throw away the rest of the comment
-            }
-            continue;
+        // a '\0' byte in the line: everything after it would be missed
+        // (even in a comment, where it once hid the next line). bad line, stop
+        if (has_nul) {
+            result = line_num;
+            break;
         }
 
-        // comment: skip
-        if (first == '#')
+        // blank or comment: skip, however long (read_line already read
+        // the whole line, so nothing in its tail loads)
+        if (first == '\0' || first == '#')
             continue;
+
+        // a data or start line longer than 254 characters: bad line, stop
+        if (too_long) {
+            result = line_num;
+            break;
+        }
 
         // each field is read on its own with strtoll / strtof / strtoull,
         // which say where the number ended and report overflow (ERANGE).
@@ -265,7 +314,7 @@ int scenario_load(const char *file, scenario_t *scenario) {
         }
     }
 
-    // fgets stopped because reading failed (a directory, a disk error), not
+    // reading stopped because it failed (a directory, a disk error), not
     // because the file ended: say the file couldn't be read, instead of
     // using half of it
     if (result == 0 && ferror(reading)) {

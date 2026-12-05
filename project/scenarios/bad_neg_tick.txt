@@ -1,0 +1,3 @@
+# a tick below 0: bad line 3
+start 1791273600
+-1 25.0 50.0 0x0

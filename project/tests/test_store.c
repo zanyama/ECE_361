@@ -492,8 +492,60 @@ static void test_visit_inserts(void) {
     store_destroy(s);
 }
 
+/* visit function: inserts a copy one key up (a new, larger key: a new node
+   to the right), at most 1000 times */
+static void insert_one_up(const record_t *r, void *ctx) {
+    every_t *ev = ctx;
+    ev->visited++;
+    record_t copy = *r;                 /* r may move once the store grows */
+    copy.reading.rh_pct += 1.0f;
+    if (ev->added < 1000 && store_insert(ev->s, &copy) == 0) {
+        ev->added++;
+    }
+}
+
+/* visit function: inserts one 60 %RH record each time it sees a 50 */
+static void fifty_adds_sixty(const record_t *r, void *ctx) {
+    every_t *ev = ctx;
+    ev->visited++;
+    if (record_key(r) == 50) {
+        record_t sixty = make(60.0f);
+        if (store_insert(ev->s, &sixty) == 0) {
+            ev->added++;
+        }
+    }
+}
+
+/* store_walk must not visit what its visits add either: neither a new node
+   (a new key) nor a record added under a key it has not reached yet */
+static void test_walk_inserts(void) {
+    store_t *s = store_create();
+    record_t r = make(50.0f);
+    store_insert(s, &r);
+
+    every_t ev = { s, 0, 0 };
+    store_walk(s, insert_one_up, &ev);
+    check_int("walk + insert new key: visits the 1 there was", ev.visited, 1);
+    check_int("walk + insert new key: the copy went in",       store_count(s), 2);
+    store_destroy(s);
+
+    /* keys 50 and 60; seeing 50 adds a 60. The walk reaches 60 after that,
+       but must visit only the 60 that was there */
+    s = store_create();
+    r = make(50.0f);
+    store_insert(s, &r);
+    r = make(60.0f);
+    store_insert(s, &r);
+    every_t ev2 = { s, 0, 0 };
+    store_walk(s, fifty_adds_sixty, &ev2);
+    check_int("walk + insert under a later key: visits the 2 there were", ev2.visited, 2);
+    check_int("walk + insert under a later key: the 60 went in",          store_count(s), 3);
+    store_destroy(s);
+}
+
 int main(void) {
     test_visit_inserts();
+    test_walk_inserts();
 
     /* record_compare */
     record_t a = make(45.2f), b = make(45.7f);

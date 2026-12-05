@@ -45,13 +45,15 @@ scenario_load: reads a scenario file into *scenario
                                 increasing, more than SCENARIO_MAX_LINES data
                                 lines, first tick not 0, no data lines,
                                 anything after the fields but a # comment,
-                                a second start line, nan or inf, a line
-                                longer than 254 characters, a tick below 0
+                                a second start line, nan or inf, a data or
+                                start line longer than 254 characters (a
+                                longer comment or blank line is skipped), a
+                                '\0' byte in any line, a tick below 0
                                 or above SCENARIO_MAX_TICK, a start below 0
                                 or above SCENARIO_MAX_START, a tick whose
                                 time (start + tick) is past it, a field with
                                 something stuck to it ("10.5", "25.050.0",
-                                "0x"), a number too big for its type, temp
+                                "0x"), a hex temp or rh ("0x19"), a number too big for its type, temp
                                 outside -50..150, rh outside 0..100,
                                 switches above 0x7 or with a sign
     Assumes: file and scenario are not NULL

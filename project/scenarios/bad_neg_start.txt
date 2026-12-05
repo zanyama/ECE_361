@@ -1,0 +1,3 @@
+# a start below 0 (before 1970): bad line 2
+start -1
+0 25.0 50.0 0x0

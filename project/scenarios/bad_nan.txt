@@ -1,0 +1,4 @@
+# nan is not a temperature: bad line 4
+start 1791273600
+0 25.0 50.0 0x0
+1 nan 50.0 0x0

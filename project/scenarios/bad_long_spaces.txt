@@ -1,0 +1,5 @@
+# a long line whose first 255 characters are spaces is still one long
+# data line: bad line 4, and its tail must not load as its own line
+start 1791273600
+                                                                                                                                                                                                                                                                                                            0 25.0 50.0 0x0
+1 25.0 50.0 0x0

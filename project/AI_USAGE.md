@@ -143,6 +143,13 @@ TODO steps; I wrote the function bodies):
   started, and comments in `store.h`, `report.h`, `main.c`, `test_fsm.c`.
   The scenarios `long_comment`, `comment_glued`, `tiny_number`, a new
   `bad_long_line`, and `test_visit_inserts` in `tests/test_store.c`
+- the fixes from the fifth review (12-04, all 8): `read_line` replaces
+  `fgets` in `scenario_load` (reads each line whole, so a long line of
+  spaces or a `'\0'` byte can't split or hide a line; two of these were
+  holes Claude's round-4 changes opened), `store_walk` skips what its
+  visits add, hex temp/rh refused, a `_Static_assert` for 64-bit `time_t`,
+  comments in `store.h` and `scenario.h`. Nine more scenarios, the
+  directory check in `tests/regress.sh`, `test_walk_inserts`
 - the tests for those changes: the `aux_sort` calls and new tests in
   `tests/test_aux.c`, and the 12 `store_between` tests in
   `tests/test_store.c`. I wrote the list of cases; Claude wrote the code

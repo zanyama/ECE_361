@@ -1,0 +1,4 @@
+# a temperature above 150 C (the sensor would clamp it): bad line 4
+start 1791273600
+0 25.0 50.0 0x0
+1 151.0 50.0 0x0

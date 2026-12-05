@@ -307,9 +307,12 @@ real device would answer many questions.
 - A key with many readings has a long list. `store_find` visits all of them,
   which it has to do anyway.
 - `scenario_load` rejects, as a bad line: a data or `start` line longer than
-  254 characters (its tail would otherwise be read as a new line). A comment
-  that long is read to its end and skipped, so nothing hidden in its tail
-  loads (scenarios/long_comment.txt). Also: anything after the fields but a `#` comment (on data
+  254 characters (scenarios/bad_long_line.txt, bad_long_spaces.txt). Each
+  line is read whole, to its `'\n'`, so the tail of a long line can never be
+  read as a line of its own: a comment or blank line that long is skipped
+  (long_comment.txt, long_blank.txt). A `'\0'` byte anywhere in a line
+  (bad_nul.txt), since the parsing would stop there and miss the rest. A hex
+  temp or rh (`0x19`; `strtof` would read it as 25.0). Also: anything after the fields but a `#` comment (on data
   lines and the `start` line), a second `start` line, a tick below 0 or above
   `SCENARIO_MAX_TICK` (so a number too big for an `int` can't wrap), and a
   `start` outside 1970..9999, a tick whose time (`start + tick`) is past the
@@ -321,7 +324,8 @@ real device would answer many questions.
   `strtoull`, which say where the number ends and report overflow; `sscanf`
   let fields run together and its overflow is undefined. A file that can't be read (a
   directory, a disk error) gives "cannot open" instead of using part of it.
-  Each has a `scenarios/bad_*.txt`.
+  Each has a `scenarios/bad_*.txt`, and the unreadable file is the check
+  "a directory as the file" in tests/regress.sh.
 - If writing the output fails (a full disk, a write error), `pump` says so
   and exits 1. A closed pipe (`./pump file | head -1`) is different: the
   system stops `pump` with SIGPIPE before it can say anything.

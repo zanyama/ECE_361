@@ -50,7 +50,9 @@ int record_key(const record_t *r);
 store_visit_t: a function the store calls once per record, for
                store_walk, store_find and store_between. It may insert
                into the store; the records it adds are not visited in
-               that same call. ctx is whatever the caller
+               that same call. But r points into the store's own array,
+               which an insert may move: copy *r first if it is needed
+               after a store_insert. ctx is whatever the caller
                passed in (a counter, an array to fill, ...); the store
                only hands it back.
 */

@@ -290,19 +290,18 @@ int store_count(const store_t *s) {
 
 /* calls visit on every record in one node's list, oldest first;
    returns how many there were */
-static int visit_list(const store_t *s, int nd, store_visit_t visit, void *ctx) {
+/* visits node nd's records, only those with an index below end (the
+   count when the caller started). Records are added at the end of
+   entries[] and of their list, so the first index at or past end is a
+   record a visit added: stop there, or a visit that inserts could make
+   the list never end */
+static int visit_list(const store_t *s, int nd, int end, store_visit_t visit, void *ctx) {
     int count = 0;
-    // stop at the node's last record as it was when we started: a visit
-    // that inserts the same key would otherwise make the list never end
-    int last = s->nodes[nd].last;
-    for (int e = s->nodes[nd].first; e != NONE; e = s->entries[e].next) {
+    for (int e = s->nodes[nd].first; e != NONE && e < end; e = s->entries[e].next) {
         if (visit != NULL) {
             visit(&s->entries[e].record, ctx);
         }
         count++;
-        if (e == last) {
-            break;
-        }
     }
     return count;
 }
@@ -322,20 +321,24 @@ int store_find(const store_t *s, int key, store_visit_t visit, void *ctx) {
             current = s->nodes[current].rightChild;
         }
         else {
-            return visit_list(s, current, visit, ctx);
+            return visit_list(s, current, s->n, visit, ctx);
         }
     }
     return 0;   // not in the tree
 }
 
-static void walk_node(const store_t *s, int nd, store_visit_t visit, void *ctx) {
-    if (nd == NONE) {
+/* n_end and nodes_end: the counts when store_walk started. Nodes are
+   added at the end of nodes[], so a node at or past nodes_end (and all
+   below it) was added by a visit: skip it */
+static void walk_node(const store_t *s, int nd, int n_end, int nodes_end,
+                      store_visit_t visit, void *ctx) {
+    if (nd == NONE || nd >= nodes_end) {
         return;
     }
     // smaller keys, then this key's records, then larger keys
-    walk_node(s, s->nodes[nd].leftChild, visit, ctx);
-    visit_list(s, nd, visit, ctx);
-    walk_node(s, s->nodes[nd].rightChild, visit, ctx);
+    walk_node(s, s->nodes[nd].leftChild, n_end, nodes_end, visit, ctx);
+    visit_list(s, nd, n_end, visit, ctx);
+    walk_node(s, s->nodes[nd].rightChild, n_end, nodes_end, visit, ctx);
 }
 
 void store_walk(const store_t *s, store_visit_t visit, void *ctx) {
@@ -343,7 +346,7 @@ void store_walk(const store_t *s, store_visit_t visit, void *ctx) {
     if (s == NULL || visit == NULL) {
         return;
     }
-    walk_node(s, s->root, visit, ctx);
+    walk_node(s, s->root, s->n, s->n_nodes, visit, ctx);
 }
 
 void store_between(const store_t *s, time_t t0, time_t t1, store_visit_t visit, void *ctx) {

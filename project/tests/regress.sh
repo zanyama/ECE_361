@@ -39,6 +39,10 @@ for input in scenarios/*.txt; do
     check "$name" "scenarios/expected/$name" $rc ./pump "$input"
 done
 
+# a directory opens but can't be read: "cannot open", exit 1, not a run
+# on part of it
+check "a directory as the file" scenarios/expected/directory.txt 1 ./pump scenarios
+
 # the --report runs all exit 0
 check_report() { name=$1; want=$2; shift 2; check "$name" "$want" 0 "$@"; }
 

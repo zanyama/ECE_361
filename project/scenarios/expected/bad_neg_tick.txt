@@ -1,0 +1,1 @@
+scenarios/bad_neg_tick.txt: bad line 3
