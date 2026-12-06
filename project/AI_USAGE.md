@@ -172,6 +172,10 @@ TODO steps; I wrote the function bodies):
   `panel_toggle` (from my HW6, never called here), and `report_collect`
   with `REPORT_MAX` (only the tests still used it). Claude moved its window
   tests in `tests/test_report.c` over to `report_print`'s output
+- two switches in one tick (12-06, the rule is mine): once one switch
+  changes the state, the others that tick are ignored, so CARD and TRIGGER
+  together from IDLE only authorize (`sw` in `run_events`, `main.c`).
+  Claude wrote the code, `scenarios/two_switches.txt` and the SPEC bullet
 - the tests for the `aux_sort` and `store_between` changes above: the `aux_sort` calls and new tests in
   `tests/test_aux.c`, and the 12 `store_between` tests in
   `tests/test_store.c`. I wrote the list of cases; Claude wrote the code

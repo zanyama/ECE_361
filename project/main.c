@@ -167,13 +167,21 @@ static void run_events(pump_t *p, uint32_t switches, uint32_t pressed, uint32_t 
             step(p, EVENT_TRIGGER_ON);
         }
     }
+    /* the state before the switches. A switch is handled in the state the
+       tick started in, so once one switch changes the state, the others this
+       tick are ignored: CARD and TRIGGER together from IDLE only authorize
+       (the squeeze came before the sale), CARD and HANG_UP together only
+       authorize (HANG_UP means nothing in IDLE). Taken after the temperature,
+       so a HANG_UP on the tick the heat pauses the pump still counts
+       (my rule, 12-06) */
+    fsm_state_t sw = p->state;
     if (pressed & SW_CARD) {
         step(p, EVENT_CARD);
     }
-    if (pressed & SW_HANG_UP) {
+    if ((pressed & SW_HANG_UP) && p->state == sw) {
         step(p, EVENT_HANG_UP);
     }
-    if ((pressed & SW_TRIGGER) && !p->too_hot) {
+    if ((pressed & SW_TRIGGER) && !p->too_hot && p->state == sw) {
         step(p, EVENT_TRIGGER_ON);
         /* this squeeze started pumping: if the trigger stays down through a
            heat pause, pumping carries on when it is cool again */
@@ -183,7 +191,9 @@ static void run_events(pump_t *p, uint32_t switches, uint32_t pressed, uint32_t 
     }
     if (released & SW_TRIGGER) {
         p->held = 0;
-        step(p, EVENT_TRIGGER_OFF);
+        if (p->state == sw) {
+            step(p, EVENT_TRIGGER_OFF);
+        }
     }
     /* a card swiped while it was already too hot: TEMP_HIGH only fires when
        the temperature crosses 45.0 C, so it never came. Send it now, so the

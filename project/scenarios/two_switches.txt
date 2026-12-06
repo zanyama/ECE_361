@@ -1,0 +1,26 @@
+# two_switches.txt: two switches pressed in the same tick (written by Claude)
+# A switch is handled in the state the tick started in, so once one switch
+# changes the state, the others that tick are ignored. CARD and TRIGGER
+# together from IDLE only authorize; the squeeze came before the sale, so
+# it needs a new one. CARD and HANG_UP together only authorize (HANG_UP
+# means nothing in IDLE). HANG_UP and TRIGGER together while AUTHORIZED:
+# HANG_UP comes first and cancels, the squeeze is ignored.
+start 1791273600                # 2026-10-06 08:00:00 UTC
+# tick  temp   rh    switches
+0       25.0   50.0  0x0
+1       25.0   50.0  0x3      # CARD + TRIGGER: AUTHORIZED, squeeze ignored
+2       25.0   50.0  0x2      # still held: no new squeeze, AUTHORIZED
+3       25.0   50.0  0x0      # let go
+4       25.0   50.0  0x2      # new squeeze: PUMPING
+6       25.0   50.0  0x6      # HANG_UP, trigger still held: COMPLETE
+7       25.0   50.0  0x0      # let go (ticks 6..10 COMPLETE)
+11      25.0   50.0  0x0      # DONE_TIMEOUT: IDLE
+12      25.0   50.0  0x5      # CARD + HANG_UP: AUTHORIZED, hang-up ignored
+13      25.0   50.0  0x0
+14      25.0   50.0  0x6      # HANG_UP + TRIGGER while AUTHORIZED: IDLE
+15      25.0   50.0  0x0
+16      25.0   50.0  0x7      # all three from IDLE: AUTHORIZED only
+17      25.0   50.0  0x0      # let go: still AUTHORIZED
+18      25.0   50.0  0x2      # new squeeze: PUMPING
+19      25.0   50.0  0x0      # let go: PAUSED
+20      25.0   50.0  0x0

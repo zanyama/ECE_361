@@ -111,12 +111,16 @@ Actions (lamp = AUTH LED, bit 1; pump = PUMP LED, bit 0):
   scenarios/card_on_idle.txt tests both.
 
 - Two switches in one tick: run_events handles them in a fixed order:
-  temperature, CARD, HANG_UP, TRIGGER pressed, TRIGGER released. So CARD
-  and TRIGGER together (0x3) authorize and start pumping in that tick; CARD
-  and HANG_UP together (0x5, 0x7) authorize and then cancel (IDLE); HANG_UP
-  and TRIGGER together while AUTHORIZED cancel the sale before the squeeze.
-  The fixed order makes the result the same every time. No scenario tests
-  these.
+  temperature, CARD, HANG_UP, TRIGGER pressed, TRIGGER released. Each
+  switch is handled in the state the tick started in, so once one switch
+  changes the state, the others that tick are ignored. CARD and TRIGGER
+  together (0x3) from IDLE only authorize: the squeeze came before the sale,
+  so the customer lets go and squeezes again. CARD and HANG_UP together
+  (0x5, 0x7) only authorize, since HANG_UP means nothing in IDLE. HANG_UP
+  and TRIGGER together while AUTHORIZED: both mean something there, so the
+  order decides, and HANG_UP cancels the sale before the squeeze. The state
+  is taken after the temperature, so a HANG_UP on the tick the heat pauses
+  the pump still counts. scenarios/two_switches.txt tests it.
 
 - Unexpected input: A switch that changes in a state where it means nothing
   does nothing: the state stays the same and the action is NONE. This is the
