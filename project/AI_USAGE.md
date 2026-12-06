@@ -158,10 +158,13 @@ TODO steps; I wrote the function bodies):
   read", `bad_long_line` and `bad_switch_sign` now test the check they are
   named for, the reentrancy tests grow the store mid-visit, comments in
   `store.h`, `report.h`, SPEC, `tests/regress.sh`
-- from a final review of the whole project (12-05, which I asked for): a
-  card swiped on the tick COMPLETE times out was lost, so `run_events` now
-  checks COMPLETE's timer before the switches (`scenarios/card_on_idle.txt`,
-  which fails on the old code); the "destroy empty" tests in
+- from a final review of the whole project (12-05, which I asked for): it
+  said a card swiped on the tick COMPLETE times out was "lost", and Claude
+  moved COMPLETE's timer before the switches so that card started a sale.
+  I undid that (my rule: a switch counts in the state the tick started in,
+  so that card is ignored, like one on the AUTH_TIMEOUT tick); Claude put
+  the timer back and rewrote `scenarios/card_on_idle.txt` to test my rule.
+  Also from that review: the "destroy empty" tests in
   `tests/test_store.c`; the missing credits in the `main.c` and `aux.c`
   headers; two comments; SPEC: two switches in one tick, CRLF and `+` signs
   in Known limits, and the duplicate-keys reason

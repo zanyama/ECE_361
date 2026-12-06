@@ -101,12 +101,14 @@ Actions (lamp = AUTH LED, bit 1; pump = PUMP LED, bit 0):
   state never counts, however it was entered, so COMPLETE always lasts 5 ticks
   and the AUTHORIZED timeout is exactly 60. Before the fix, COMPLETE after
   LIMIT_REACHED showed 5 ticks but after HANG_UP only 4.
-  COMPLETE's timer is checked first, before the switches (nothing else
-  leaves COMPLETE, so the count is the same), so a card swiped on the tick
-  it goes back to IDLE starts the next sale. Before 12-05 that card was
-  handled while still COMPLETE and lost, though the trace said IDLE. A card
-  on the AUTH_TIMEOUT tick is still ignored: it was swiped while AUTHORIZED,
-  where CARD means nothing. scenarios/card_on_idle.txt tests both.
+  A switch is handled in the state the tick started in. A card swiped on
+  the tick COMPLETE times out was swiped while COMPLETE, where CARD means
+  nothing, so it is ignored and the customer swipes again (the trace line
+  shows IDLE, the state at the end of that tick). The same for a card on
+  the AUTH_TIMEOUT tick: it was swiped while AUTHORIZED. I chose this over
+  letting that card start the next sale: one rule for both timers, and a
+  sale never starts from a swipe made while the last one was finishing.
+  scenarios/card_on_idle.txt tests both.
 
 - Two switches in one tick: run_events handles them in a fixed order:
   temperature, CARD, HANG_UP, TRIGGER pressed, TRIGGER released. So CARD
