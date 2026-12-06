@@ -39,40 +39,6 @@ static store_t *ten_readings(void) {
     return s;
 }
 
-static void test_collect(void) {
-    store_t *s = ten_readings();
-    record_t out[REPORT_MAX];
-
-    int n = report_collect(s, T0 + 2, T0 + 6, out, REPORT_MAX);
-    check_int("window 2..6: 5 readings",             n, 5);
-    check_int("window 2..6: first is exactly t0",     n > 0 ? (int)(out[0].reading.timestamp - T0) : -1, 2);
-    check_int("window 2..6: last is exactly t1",      n > 4 ? (int)(out[4].reading.timestamp - T0) : -1, 6);
-    int in_order = 1;
-    for (int i = 1; i < n; i++) {
-        if (out[i].reading.timestamp <= out[i - 1].reading.timestamp) in_order = 0;
-    }
-    check_int("window 2..6: in tick order",           in_order, 1);
-
-    check_int("t0 == t1: exactly one",                report_collect(s, T0 + 3, T0 + 3, out, REPORT_MAX), 1);
-    check_int("whole run: all 10",                    report_collect(s, T0, T0 + 9, out, REPORT_MAX), 10);
-    check_int("window before the first reading: 0",   report_collect(s, T0 - 100, T0 - 1, out, REPORT_MAX), 0);
-    check_int("window after the last reading: 0",     report_collect(s, T0 + 10, T0 + 50, out, REPORT_MAX), 0);
-    check_int("t0 after t1: -1",                      report_collect(s, T0 + 6, T0 + 2, out, REPORT_MAX), -1);
-    /* room for 3 of 10: copies 3, but says 10, so the caller knows 7 didn't fit */
-    out[3].reading.timestamp = -1;   /* must stay untouched */
-    check_int("max 3: returns all 10 in the window",  report_collect(s, T0, T0 + 9, out, 3), 10);
-    check_int("max 3: the 3rd copied is tick 2",      (int)(out[2].reading.timestamp - T0), 2);
-    check_int("max 3: nothing written past out[2]",   (int)out[3].reading.timestamp, -1);
-    check_int("NULL store: -1",                       report_collect(NULL, T0, T0 + 9, out, REPORT_MAX), -1);
-    check_int("NULL out: -1",                         report_collect(s, T0, T0 + 9, NULL, REPORT_MAX), -1);
-
-    store_destroy(s);
-
-    store_t *empty = store_create();
-    check_int("empty store: 0",                       report_collect(empty, T0, T0 + 9, out, REPORT_MAX), 0);
-    store_destroy(empty);
-}
-
 /* runs report_print into a temp file and reads it back */
 static int print_to_string(const store_t *s, time_t t0, time_t t1, char *buf, size_t n) {
     FILE *f = tmpfile();
@@ -85,6 +51,35 @@ static int print_to_string(const store_t *s, time_t t0, time_t t1, char *buf, si
     buf[len] = '\0';
     fclose(f);
     return got;
+}
+
+/* the window edges, both ends counting, tick order, and empty windows,
+ * all through report_print's output */
+static void test_window(void) {
+    store_t *s = ten_readings();
+    char buf[4096];
+
+    check_int("window 2..6: 5 readings",             print_to_string(s, T0 + 2, T0 + 6, buf, sizeof buf), 5);
+    check_int("window 2..6: first is exactly t0",     strncmp(buf, "2026-10-06 08:00:02", 19), 0);
+    check_int("window 2..6: has exactly t1",          strstr(buf, "08:00:06") != NULL, 1);
+    check_int("window 2..6: nothing before t0",       strstr(buf, "08:00:01") == NULL, 1);
+    check_int("window 2..6: nothing after t1",        strstr(buf, "08:00:07") == NULL, 1);
+    /* the store keeps humidity order (the reverse here): the report must
+       still come out in tick order */
+    const char *p2 = strstr(buf, "08:00:02"), *p4 = strstr(buf, "08:00:04"), *p6 = strstr(buf, "08:00:06");
+    check_int("window 2..6: in tick order",           p2 != NULL && p4 != NULL && p6 != NULL && p2 < p4 && p4 < p6, 1);
+
+    check_int("t0 == t1: exactly one",                print_to_string(s, T0 + 3, T0 + 3, buf, sizeof buf), 1);
+    check_int("whole run: all 10",                    print_to_string(s, T0, T0 + 9, buf, sizeof buf), 10);
+    check_int("window before the first reading: 0",   print_to_string(s, T0 - 100, T0 - 1, buf, sizeof buf), 0);
+    check_int("window after the last reading: 0",     print_to_string(s, T0 + 10, T0 + 50, buf, sizeof buf), 0);
+    check_int("NULL out: -1",                         report_print(s, T0, T0 + 9, NULL), -1);
+    store_destroy(s);
+
+    store_t *empty = store_create();
+    check_int("empty store: 0",                       print_to_string(empty, T0, T0 + 9, buf, sizeof buf), 0);
+    check_int("empty store: says so",                 strstr(buf, "no readings") != NULL, 1);
+    store_destroy(empty);
 }
 
 static void test_print(void) {
@@ -104,7 +99,7 @@ static void test_print(void) {
     store_destroy(s);
 }
 
-/* the store grows past 1024, and report_print has no 1024 limit either */
+/* the store grows past its starting size, and report_print has no limit either */
 static void test_print_big(void) {
     store_t *s = store_create();
     if (s == NULL) {
@@ -140,7 +135,7 @@ static void test_print_big(void) {
 }
 
 int main(void) {
-    test_collect();
+    test_window();
     test_print();
     test_print_big();
 

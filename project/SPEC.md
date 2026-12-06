@@ -199,7 +199,7 @@ order, oldest first. One printed line (from `scenarios/report.txt`):
 If nothing falls in the window it prints `report: no readings in the window`.
 If t0 is after t1 it prints `report: t0 is after t1, nothing to report`.
 
-`report_collect` gets the window from `store_between`, which binary searches
+`report_print` gets the window from `store_between`, which binary searches
 the records in the order they were inserted (time order) and reads forward to
 t1. The tree is ordered by humidity, so it plays no part in the report.
 
@@ -309,8 +309,6 @@ real device would answer many questions.
   its own is skipped. Put long notes on their own line.
 - No test makes a read error happen in the middle of a line (a script can't);
   the directory check covers a read that fails on the first byte.
-- `report_collect` copies at most `max` but returns the whole count, so a
-  caller can see when some didn't fit.
 - A file saved with Windows (CRLF) line endings works, but the '\r' counts
   toward the 254 characters, so such a line may hold only 253.
 - A `+` sign is accepted where `strtoll` accepts one: `+1` or `-0` as a

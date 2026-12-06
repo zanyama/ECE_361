@@ -168,6 +168,10 @@ TODO steps; I wrote the function bodies):
   `tests/test_store.c`; the missing credits in the `main.c` and `aux.c`
   headers; two comments; SPEC: two switches in one tick, CRLF and `+` signs
   in Known limits, and the duplicate-keys reason
+- removing unused code (12-06, which I asked for): `panel_led` and
+  `panel_toggle` (from my HW6, never called here), and `report_collect`
+  with `REPORT_MAX` (only the tests still used it). Claude moved its window
+  tests in `tests/test_report.c` over to `report_print`'s output
 - the tests for the `aux_sort` and `store_between` changes above: the `aux_sort` calls and new tests in
   `tests/test_aux.c`, and the 12 `store_between` tests in
   `tests/test_store.c`. I wrote the list of cases; Claude wrote the code
