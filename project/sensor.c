@@ -11,6 +11,7 @@
 // 90.99998), so round to 0.1 to get back the value that was set
 static float round_tenth(double x) {
     // + 0.0: round(-0.4) is -0.0, which prints as "-0.0"; adding 0.0 makes it +0.0
+    // (fix by Claude, 12-04)
     return (float) (round(x * 10.0) / 10.0 + 0.0);
 }
 

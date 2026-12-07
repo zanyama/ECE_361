@@ -14,7 +14,7 @@ checked my code against its own scratch version and ran the tests and
 AddressSanitizer before we moved on. If I was especially stuck on a function, it showed me the whole function and I typed it in myself, so I
 could go through it line by line.
 
-For the last round of changes (12-04), Claude made an HTML page with one item
+For the 12-04 round of changes, Claude made an HTML page with one item
 per to-do. Each item showed the code as it was, multiple-choice questions, and
 a starter text filled in from my picks. I picked the answers and edited the
 text, the page checked each one with a quick Claude call, and then Claude
@@ -99,7 +99,8 @@ tests, `bad_*.txt` scenarios and comments):
 |---|---|---|
 | 11-30 | first review | `main.c` hardening: `parse_time`, `exit_code`, checks on `store_insert`, `aux_add` and both register writes, named fields in `pump_t`. It found that a full store silently lost readings |
 | 12-04 | small fixes | `scenario_load` rejects trailing junk and a second `start`; `round_tenth` no longer gives -0.0; `parse_time` rejects a number too big; two tests I couldn't run from where I was |
-| 12-04 | 1st `/code-review` | destroyed store refused, no double free; `nodes[]` grows on its own; long line, tick range and bad `start` rejected; `scenario_at` ignores a later `from`; `clock_format` placeholder; exit codes checked in `regress.sh` and `run_all.sh` |
+| 12-01 | `/code-review` of store v2 | `record_compare` returns -1, 0 or 1 without subtracting, and insert goes through it; insert-order tests in `tests/test_store.c` |
+| 12-04 | 1st 12-04 review | destroyed store refused, no double free; `nodes[]` grows on its own; long line, tick range and bad `start` rejected; `scenario_at` ignores a later `from`; `clock_format` placeholder; exit codes checked in `regress.sh` and `run_all.sh` |
 | 12-04 | 2nd (all 11) | `strftime` failure handled; `start + tick`, switches and read errors checked; the 60-tick timer starts over when it cools; `held` cleared last; `store_insert` refuses nan or huge humidity and copies the record first; `make asan` fix |
 | 12-04 | 3rd (all 7) | fields read with `strtoll` / `strtof` / `strtoull` instead of my HW6 `sscanf`; values the sensor can't hold rejected; `aux_add` refuses nan; exit 1 if output fails; `make clean` removes `asan.log` |
 | 12-04 | 4th (11 of 12) | a `#` comment stuck to a field works again (Claude's 3rd-round parser broke it); all whitespace skipped; `1e-40` accepted; long comment lines skipped; `store_find` and `store_between` stop at the records there were when they started |
@@ -107,7 +108,7 @@ tests, `bad_*.txt` scenarios and comments):
 | 12-04 | 6th | a mid-line read error says "cannot open" again; the `long_blank.txt` check; the byte-order mark note |
 | 12-05 | 7th | "cannot open or read"; `bad_long_line` and `bad_switch_sign` test what they're named for; reentrancy tests grow the store |
 | 12-05 | final | the card on COMPLETE's last tick (above); "destroy empty" tests; missing credits in `main.c` and `aux.c`; SPEC notes |
-| 12-06 | triple-check (after the freeze) | credits fixed here and in the `main.c` header; 11 new `bad_*.txt` files so every rejection in SPEC has one; `bad_missing_field.txt` fixed to test a missing field; `held_timeout.txt`, `paused_zero.txt` and a heat case in `two_switches.txt` for the Decisions table; SPEC wording |
+| 12-06 | triple-checks 1 and 2 (after the freeze) | credits fixed here and in the `main.c` header; 11 new `bad_*.txt` files so every rejection in SPEC has one; `bad_missing_field.txt` fixed to test a missing field; `held_timeout.txt`, `paused_zero.txt` and a heat case in `two_switches.txt` for the Decisions table; SPEC wording. Round 2: `bad_frac_tick`, `bad_tick_down`, `bad_temp_low`, `bad_rh_low`, `bad_start_overflow`, `bad_inf`, `plus_sign.txt` and a `+` sign report check; "by Claude" notes in `sensor.c`, `clock.h`, `aux.h`, `scenario.h`, `state_machine.svg`; comment fixes |
 
 ## What I wrote
 
@@ -144,7 +145,7 @@ explain the design:
   https://claude.ai/artifact/MNyLEh9sfq4fyAvktB2aG9
 - a simulator that runs the same rules as `./pump` tick by tick and shows
   the events, status word, LEDs and the reading tree (checked against
-  `./pump` on all 43 scenarios):
+  `./pump` on all 63 scenarios as of 12-06):
   https://claude.ai/artifact/MoaEzT1CWQ6vAkQ9NszFRi
 - a study guide for the oral quiz, with practice questions:
   https://claude.ai/artifact/RwCSM8jqqCBhAPdtmuoz7F

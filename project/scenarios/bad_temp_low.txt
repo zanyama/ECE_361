@@ -1,0 +1,4 @@
+# temperature -51.0 C: below the sensor's -50 C (written by Claude)
+start 1791273600
+0 25.0 50.0 0x0
+1 -51.0 50.0 0x0

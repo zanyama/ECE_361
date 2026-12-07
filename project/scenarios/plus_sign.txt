@@ -1,0 +1,8 @@
+# plus_sign.txt: + and - signs where strtoll takes them (written by Claude)
+# A tick of -0 is 0 and +1 is 1, and the start line takes a + too. All load.
+# (A sign on the switches field is refused: bad_switch_sign.txt.)
+start +1791273600               # 2026-10-06 08:00:00 UTC
+# tick  temp   rh    switches
+-0      25.0   50.0  0x0
++1      25.0   50.0  0x1      # CARD: AUTHORIZED
+2       25.0   50.0  0x0

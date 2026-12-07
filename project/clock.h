@@ -1,6 +1,7 @@
 /* clock: the device's time. A timestamp is a time_t (seconds since
    1 Jan 1970 UTC): the scenario's start time plus the tick, 1 s per tick.
-   All times are UTC, so a trace prints the same on every computer. */
+   All times are UTC, so a trace prints the same on every computer.
+   (written by Claude; clock.c is mine) */
 #ifndef CLOCK_H
 #define CLOCK_H
 

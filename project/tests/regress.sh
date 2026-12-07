@@ -68,6 +68,7 @@ check_report "report: window before the run"   $E/report_before.txt     ./pump $
 check_report "report: window after the run"    $E/report_after.txt      ./pump $R --report 1791273641 1791273700
 check_report "report: window starts early"     $E/report_overlap.txt    ./pump $R --report 1791273595 1791273602
 check_report "report: the whole run"           $E/report_whole.txt      ./pump $R --report 1791273600 1791273640
+check_report "report: + signs on t0 and t1"    $E/report_one_tick.txt   ./pump $R --report +1791273615 +1791273615
 
 echo "$pass of $((pass + fail)) scenario tests passed"
 [ $fail -eq 0 ]

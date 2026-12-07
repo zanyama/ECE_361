@@ -250,7 +250,7 @@ one question, at the end.
   `0x`), or anything after the fields except a `#` comment
 - a value out of range: tick (0..1,000,000), `start` (1970..9999, and
   `start + tick` within 9999), switches (above 0x7, signed, or too big to
-  read), temp (-50..150 C), humidity (0..100 %RH), nan, or a hex temp/rh
+  read), temp (-50..150 C), humidity (0..100 %RH), nan or inf, or a hex temp/rh
 
 A `+` sign is accepted where `strtoll` takes one (`+1` or `-0` as a tick,
 `start +1791273600`, `--report +1791273600`); only switches refuse a sign.

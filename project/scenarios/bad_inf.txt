@@ -1,0 +1,4 @@
+# an infinite temperature: strtof reads "inf", which is not a real reading (written by Claude)
+start 1791273600
+0 25.0 50.0 0x0
+1 inf 50.0 0x0

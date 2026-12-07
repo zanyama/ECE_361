@@ -1,0 +1,5 @@
+# ticks must go up: tick 3, then tick 2 (written by Claude)
+start 1791273600
+0 25.0 50.0 0x0
+3 25.0 50.0 0x0
+2 25.0 50.0 0x0

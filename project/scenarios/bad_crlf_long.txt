@@ -1,4 +1,4 @@
 # Windows (CRLF) line endings: the \r counts toward the 254 characters (written by Claude)
-# line 3 is exactly 254 characters before its \r\n, so with the \r it is 255
+# line 4 is exactly 254 characters before its \r\n, so with the \r it is 255
 start 1791273600
 0 25.0 50.0 0x0 # yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy

@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 445" width="1100" height="445" font-family="'IBM Plex Mono','DejaVu Sans Mono',monospace" font-size="12">
   <title>Fuel pump state machine</title>
+  <!-- drawn by Claude (12-06) from the Transitions table in SPEC.md -->
   <defs>
     <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#333"/>

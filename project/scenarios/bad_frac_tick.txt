@@ -1,0 +1,4 @@
+# a decimal tick: "10.5" is a field with something stuck to it (written by Claude)
+start 1791273600
+0 25.0 50.0 0x0
+10.5 25.0 50.0 0x0
