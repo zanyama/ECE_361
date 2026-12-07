@@ -1,0 +1,3 @@
+# the first data line must be tick 0 (written by Claude)
+start 1791273600
+1 25.0 50.0 0x0

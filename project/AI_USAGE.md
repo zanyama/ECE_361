@@ -36,8 +36,10 @@ TODO steps; I wrote the function bodies):
   `make asan` too), the comments in `store.h`, `tests/regress.sh`,
   `tests/run_all.sh`, and a first draft of this file, which I then edited.
 - **Tests:** `tests/test_clock.c`, `tests/test_aux.c`, `tests/test_report.c`,
-  the `fsm_state_name` tests in `tests/test_fsm.c`, and the tree, growth,
-  `store_between` and destroy tests in `tests/test_store.c`. For the
+  the `fsm_state_name` tests and the full-`fsm_table` check in
+  `tests/test_fsm.c`, and in `tests/test_store.c` the tree, growth,
+  `store_between`, time-order, count-after-2-inserts, insert-during-visit
+  and destroy tests. For the
   `aux_sort` and 12 `store_between` tests I wrote the list of cases; Claude
   wrote the code.
 - **Scenarios:** every scenario except `normal_sale.txt`, and every file in
@@ -105,11 +107,12 @@ tests, `bad_*.txt` scenarios and comments):
 | 12-04 | 6th | a mid-line read error says "cannot open" again; the `long_blank.txt` check; the byte-order mark note |
 | 12-05 | 7th | "cannot open or read"; `bad_long_line` and `bad_switch_sign` test what they're named for; reentrancy tests grow the store |
 | 12-05 | final | the card on COMPLETE's last tick (above); "destroy empty" tests; missing credits in `main.c` and `aux.c`; SPEC notes |
+| 12-06 | triple-check (after the freeze) | credits fixed here and in the `main.c` header; 11 new `bad_*.txt` files so every rejection in SPEC has one; `bad_missing_field.txt` fixed to test a missing field; `held_timeout.txt`, `paused_zero.txt` and a heat case in `two_switches.txt` for the Decisions table; SPEC wording |
 
 ## What I wrote
 
 - `fsm.h`, `fsm.c` and `tests/test_fsm.c` (apart from the `fsm_state_name`
-  part above)
+  tests and the full-table check, which are Claude's)
 - `status.h`, `status.c` and `tests/test_status.c`, and the status word
   layout in `SPEC.md`
 - `clock.c`
@@ -119,15 +122,33 @@ tests, `bad_*.txt` scenarios and comments):
   walked me through it step by step. Version 2 (one node per key) is
   Claude's, above.
 - the loop and function bodies in `main.c`
-- `sensor.h`, `sensor.c` and `tests/test_sensor.c`
+- `sensor.h`, `sensor.c` and `tests/test_sensor.c`, except Claude's
+  `round_tenth` -0.0 fix
 - `scenario.c/.h` and `panel.c/.h`, copied from my HW6; `bits.c/.h`, copied
-  from my HW1
+  from my HW1. Claude has since rewritten much of `scenario.c` (the field
+  readers, `read_line` and the input checks listed above) and wrote the
+  limits in `scenario.h`
 - `scenarios/normal_sale.txt`
 - `SPEC.md`: the Next state and Action columns of the transition table,
   the status word section, and the first Decisions (card during pumping,
   trigger while paused, hang-up and timeout while authorized or paused,
   TEMP_HIGH while authorized). For the sections Claude drafted on 12-04 (see
   above), I chose the options and edited the text
+
+## Study aids Claude made
+
+These are not part of the submission. I used them to understand and
+explain the design:
+- an explainer page with diagrams of the design (registers, one tick, the
+  state machine, the status word, the store):
+  https://claude.ai/artifact/MNyLEh9sfq4fyAvktB2aG9
+- a simulator that runs the same rules as `./pump` tick by tick and shows
+  the events, status word, LEDs and the reading tree (checked against
+  `./pump` on all 43 scenarios):
+  https://claude.ai/artifact/MoaEzT1CWQ6vAkQ9NszFRi
+- a study guide for the oral quiz, with practice questions:
+  https://claude.ai/artifact/RwCSM8jqqCBhAPdtmuoz7F
+- the 12-04 workbook page described under "How I used it"
 
 ## One thing the tool got wrong
 

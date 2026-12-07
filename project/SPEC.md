@@ -15,8 +15,8 @@ IDLE (initial), AUTHORIZED, PUMPING, PAUSED, COMPLETE
 ## Events
 From the switches:
 - CARD: card accepted (press, bit 0 going 0 to 1)
-- TRIGGER_ON: handle squeezed (bit 1 on)
-- TRIGGER_OFF: handle released (bit 1 off)
+- TRIGGER_ON: handle squeezed (press, bit 1 going 0 to 1)
+- TRIGGER_OFF: handle released (bit 1 going 1 to 0)
 - HANG_UP: nozzle back in its holder (press, bit 2 going 0 to 1)
 
 From time and the sale:
@@ -64,14 +64,14 @@ Actions (lamp = AUTH LED, bit 1; pump = PUMP LED, bit 0):
 | TRIGGER while PAUSED for heat | Ignored. Pumping resumes only on a new squeeze at or below 42.0 C; TEMP_OK alone stays PAUSED. Exception: a squeeze that was pumping when the heat came and is still held carries on when it cools. Letting go ends that | Every squeeze must start under the threshold; a held squeeze was already in progress | sale.txt and thresholds.txt (held), vapor.txt (let go), held_heat.txt (squeeze during the heat) |
 | HANG_UP while AUTHORIZED | Cancel: IDLE, lamp off, like AUTH_TIMEOUT | Hanging up says the customer left, and closes the window where someone else could pump on their card | unexpected.txt |
 | TEMP_HIGH while AUTHORIZED | PAUSED, action NONE (the motor is not on yet). The sale stays open; once cool, a new squeeze pumps | The same place PUMPING goes when too hot | held_heat.txt (hot at tick 3, pumps on a new squeeze once cool) |
-| HANG_UP while PAUSED | COMPLETE, lamp off, even at 0 L | Hanging up means done, the same as while PUMPING | unexpected.txt |
+| HANG_UP while PAUSED | COMPLETE, lamp off, even at 0 L | Hanging up means done, the same as while PUMPING | unexpected.txt, paused_zero.txt (at 0 L) |
 | AUTH_TIMEOUT while PAUSED | COMPLETE, lamp off. The 60 ticks count only while cool and start over at 0 on TEMP_OK | That long means the customer is gone, but a heat pause never ends a sale on its own | vapor_timer.txt |
 | Timers | A tick counts only if the state at the end equals the state at the start (`was`), so the tick that enters a state never counts | COMPLETE always lasts 5 ticks and the AUTHORIZED timeout is exactly 60 (before the fix, COMPLETE lasted 4 after HANG_UP) | limit.txt (COMPLETE after LIMIT_REACHED), card_on_idle.txt (COMPLETE after HANG_UP), timeout.txt (60 ticks AUTHORIZED) |
 | Card on a timer's last tick | Ignored: on the DONE_TIMEOUT tick it was swiped while COMPLETE, on the AUTH_TIMEOUT tick while AUTHORIZED. The trace shows IDLE | A switch is handled in the state the tick started in, so a sale never starts from a swipe made while the last one was finishing | card_on_idle.txt |
-| Two switches in one tick | Order: temperature, CARD, HANG_UP, TRIGGER pressed, TRIGGER released. Once one switch changes the state, the rest are ignored: CARD + TRIGGER or CARD + HANG_UP from IDLE only authorize; HANG_UP + TRIGGER while AUTHORIZED cancels | The same start-state rule. The state is taken after the temperature, so a HANG_UP on the tick the heat pauses the pump still counts | two_switches.txt |
+| Two switches in one tick | Order: temperature, CARD, HANG_UP, TRIGGER pressed, TRIGGER released. Once one switch changes the state, the rest are ignored: CARD + TRIGGER or CARD + HANG_UP from IDLE only authorize; HANG_UP + TRIGGER while AUTHORIZED cancels | The same start-state rule. The state is taken after the temperature, so a HANG_UP on the tick the heat pauses the pump still counts | two_switches.txt (heat and HANG_UP together at tick 29) |
 | A switch that means nothing in this state | Same state, action NONE | The rule under the Transitions table | unexpected.txt |
 | Card while already too hot | Straight to PAUSED: `run_events` sends TEMP_HIGH right after the card | TEMP_HIGH only fires when the temperature crosses 45.0 C, so the sale would sit AUTHORIZED and time out | hot_card.txt |
-| Trigger held across a hang-up or into a new sale | Nothing until it is released and squeezed again (only the 0 to 1 edge counts). For AUTH_TIMEOUT, a trigger held since before the card counts as no trigger | `run_events` uses edges, not levels | unexpected.txt (ticks 34-36, 40-45) |
+| Trigger held across a hang-up or into a new sale | Nothing until it is released and squeezed again (only the 0 to 1 edge counts). For AUTH_TIMEOUT, a trigger held since before the card counts as no trigger | `run_events` uses edges, not levels | unexpected.txt (ticks 34-36, 40-45), held_timeout.txt (held through the 60 ticks) |
 
 ## Where the event code lives
 run_events in main.c turns the sensor reading and the switch changes into
@@ -140,10 +140,9 @@ t1. The tree is ordered by humidity, so it plays no part in the report.
 
 ## Status word
 ```
-________________________________________
-bit: 
-31 ... 6|   5   | 4  3  2 |  1   |   0  
-[unused]| vapor | [state] | AUTH | PUMP 
+     ________________________________________
+bit: 31 ... 6|   5   | 4  3  2 |  1   |   0  
+     [unused]| vapor | [state] | AUTH | PUMP 
 ```
 
 | Field  | Bit # | Width | Values                     |
@@ -168,14 +167,16 @@ AUTH and PUMP are at bits 1 and 0, just like the `leds` register.
 This way, we can do `status & 0x3` to mask the last two bits and get the leds value.
 
 EXAMPLE:
+```
 0x6: 00000110
 VAPOR: 0
 STATE: 001 (AUTHORIZED)
 AUTH : 1
 PUMP : 0
 
-`0x6 & 0x3: (00000110 & 00000011) = 00000010
-= 0x2`
+0x6 & 0x3: (00000110 & 00000011) = 00000010
+= 0x2
+```
 
 ## State machine
 ![State machine: five states in their LED colors, each arrow labeled EVENT / ACTION](state_machine.svg)
@@ -215,7 +216,8 @@ one question, at the end.
 
 ## Known limits
 - **Memory only.** The store and aux grow by doubling, so memory is the only
-  limit. `report_print` prints as it reads, so a window can hold any number of
+  limit on a run's length (`STORE_MAX` allows 2 stores at once; `pump` uses
+  one). `report_print` prints as it reads, so a window can hold any number of
   records.
 - **Run size.** Ticks 0..1,000,000 (`SCENARIO_MAX_TICK`, about 11.5 days) and
   at most 1000 data lines (`SCENARIO_MAX_LINES`), so a typo can't run for hours.
@@ -237,15 +239,21 @@ one question, at the end.
 
 ## Bad scenario files
 `scenario_load` rejects the whole file ("bad line N", exit 1) for:
-- a line over 254 characters, even if the extra is a `#` comment (a CRLF
-  `\r` counts). A comment or blank line that long is skipped.
+- a line over 254 characters, even if the extra is a `#` comment after the
+  fields; with CRLF endings the `\r` counts. A comment or blank line that
+  long is skipped.
 - a byte-order mark ("UTF-8 with BOM" fails on line 1) or a `\0` byte
-- a field with something stuck to it (`10.5`, `25.050.0`, `0x`), or anything
-  after the fields except a `#` comment
-- a value out of range: tick, `start` (1970..9999), switches (above 0x7 or
-  signed), temp (-50..150 C), humidity (0..100 %RH), or a hex temp/rh
-- a second `start` line
+- a data line before `start`, a second `start`, or no data lines at all
+- a first tick that isn't 0, a tick that repeats or goes down, or more than
+  1000 data lines
+- a missing field, a field with something stuck to it (`10.5`, `25.050.0`,
+  `0x`), or anything after the fields except a `#` comment
+- a value out of range: tick (0..1,000,000), `start` (1970..9999, and
+  `start + tick` within 9999), switches (above 0x7, signed, or too big to
+  read), temp (-50..150 C), humidity (0..100 %RH), nan, or a hex temp/rh
 
+A `+` sign is accepted where `strtoll` takes one (`+1` or `-0` as a tick,
+`start +1791273600`, `--report +1791273600`); only switches refuse a sign.
 An unreadable file gives "cannot open or read". Each case has a
-`scenarios/bad_*.txt`. Fields are read with `strtoll`/`strtof`/`strtoull`,
+`scenarios/bad_*.txt` named for it. Fields are read with `strtoll`/`strtof`/`strtoull`,
 which say where a number ends and report overflow (`sscanf` didn't).

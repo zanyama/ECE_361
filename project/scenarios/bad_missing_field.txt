@@ -1,4 +1,6 @@
-# a line with only 3 fields: used to load as tick 10, temp 0.5, rh 25.0, switches 0x50
+# a data line with only 3 fields (no switches field): rejected (written by Claude)
+# (an older version used "10.5", which is rejected as a field with something
+# stuck to it, so it never reached the missing-field check)
 start 1791273600
 0 25.0 50.0 0x0
-10.5 25.0 50
+10 25.0 50

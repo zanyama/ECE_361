@@ -1,1 +1,1 @@
-scenarios/bad_missing_field.txt: bad line 4
+scenarios/bad_missing_field.txt: bad line 6

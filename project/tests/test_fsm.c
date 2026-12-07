@@ -56,7 +56,7 @@ int main(void) {
     check_step("COMPLETE+DONE_TIMEOUT",   STATE_COMPLETE,   EVENT_DONE_TIMEOUT,  STATE_IDLE,       ACTION_NONE);
 
     /* every cell of the table is filled in: a real action and a real next
-       state (an unfilled cell is {STATE_IDLE, ACTION_UNDEFINED}) */
+       state (an unfilled cell is {STATE_IDLE, ACTION_UNDEFINED}) (by Claude) */
     int unfilled = 0;
     for (int st = 0; st < STATE_COUNT; st++) {
         for (int ev = 0; ev < EVENT_COUNT; ev++) {

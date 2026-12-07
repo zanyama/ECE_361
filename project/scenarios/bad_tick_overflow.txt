@@ -1,0 +1,4 @@
+# a tick too big for a long long: strtoll reports overflow (written by Claude)
+start 1791273600
+0 25.0 50.0 0x0
+99999999999999999999 25.0 50.0 0x0

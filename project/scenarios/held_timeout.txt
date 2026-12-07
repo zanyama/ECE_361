@@ -1,0 +1,11 @@
+# held_timeout.txt: a trigger held since before the card (written by Claude)
+# Only a new squeeze (0 to 1) counts. A trigger already down when the card
+# is swiped is not a squeeze, so for AUTH_TIMEOUT the sale has no trigger:
+# held the whole time, the 60 ticks run out and the sale ends.
+start 1791273600                # 2026-10-06 08:00:00 UTC
+# tick  temp   rh    switches
+0       25.0   50.0  0x2      # trigger held, IDLE: ignored
+1       25.0   50.0  0x3      # CARD, trigger still held: AUTHORIZED (ticks 1..60)
+2       25.0   50.0  0x2      # still held, never let go
+61      25.0   50.0  0x2      # AUTH_TIMEOUT: IDLE
+63      25.0   50.0  0x0      # let go

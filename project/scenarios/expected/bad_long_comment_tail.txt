@@ -1,0 +1,1 @@
+scenarios/bad_long_comment_tail.txt: bad line 4

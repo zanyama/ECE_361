@@ -1,0 +1,1 @@
+scenarios/bad_hex_rh.txt: bad line 4

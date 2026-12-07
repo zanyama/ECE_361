@@ -1,0 +1,3 @@
+﻿# saved as "UTF-8 with BOM": 3 invisible bytes before line 1 (written by Claude)
+start 1791273600
+0 25.0 50.0 0x0

@@ -1,0 +1,12 @@
+# paused_zero.txt: HANG_UP while PAUSED with 0 L pumped (written by Claude)
+# The heat pauses the sale before anything was pumped; hanging up still
+# ends it (COMPLETE, 0 L) instead of leaving it to time out.
+start 1791273600                # 2026-10-06 08:00:00 UTC
+# tick  temp   rh    switches
+0       25.0   50.0  0x0
+1       25.0   50.0  0x1      # CARD: AUTHORIZED
+2       25.0   50.0  0x0
+3       46.0   50.0  0x0      # too hot: PAUSED, nothing pumped
+5       46.0   50.0  0x4      # HANG_UP: COMPLETE (ticks 5..9), 0 L
+6       46.0   50.0  0x0
+11      41.0   50.0  0x0      # IDLE from tick 10; TEMP_OK at 11

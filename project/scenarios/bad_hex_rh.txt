@@ -1,0 +1,4 @@
+# a hex humidity: strtof would read 0x32 as 50.0 (written by Claude)
+start 1791273600
+0 25.0 50.0 0x0
+1 25.0 0x32 0x0

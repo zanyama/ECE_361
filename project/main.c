@@ -12,7 +12,8 @@
  * Claude added the aux_sort call after the loop, and the `held` flag that lets
  * a squeeze held through a heat pause carry on pumping (the rule is mine).
  * Also Claude's: the idle_ticks reset on TEMP_OK, the fflush/ferror check on
- * the output, and line_idx (scenario_at's start index). */
+ * the output, and line_idx (scenario_at's start index). On 12-06 Claude wrote
+ * the `sw` check in run_events (two switches in one tick; the rule is mine). */
 
 #include <stdio.h>
 #include <stdlib.h>     /* strtoll */

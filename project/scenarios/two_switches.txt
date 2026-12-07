@@ -4,7 +4,9 @@
 # together from IDLE only authorize; the squeeze came before the sale, so
 # it needs a new one. CARD and HANG_UP together only authorize (HANG_UP
 # means nothing in IDLE). HANG_UP and TRIGGER together while AUTHORIZED:
-# HANG_UP comes first and cancels, the squeeze is ignored.
+# HANG_UP comes first and cancels, the squeeze is ignored. The state is
+# taken after the temperature, so a HANG_UP on the tick the heat pauses the
+# pump still counts (ticks 27-30).
 start 1791273600                # 2026-10-06 08:00:00 UTC
 # tick  temp   rh    switches
 0       25.0   50.0  0x0
@@ -23,4 +25,12 @@ start 1791273600                # 2026-10-06 08:00:00 UTC
 17      25.0   50.0  0x0      # let go: still AUTHORIZED
 18      25.0   50.0  0x2      # new squeeze: PUMPING
 19      25.0   50.0  0x0      # let go: PAUSED
-20      25.0   50.0  0x0
+20      25.0   50.0  0x0      # still PAUSED
+21      25.0   50.0  0x4      # HANG_UP: COMPLETE (ticks 21..25)
+22      25.0   50.0  0x0
+26      25.0   50.0  0x0      # IDLE
+27      25.0   50.0  0x1      # CARD: AUTHORIZED
+28      25.0   50.0  0x2      # squeeze: PUMPING
+29      46.0   50.0  0x6      # too hot and HANG_UP, trigger held: PAUSED, then HANG_UP counts: COMPLETE
+30      46.0   50.0  0x0
+36      41.0   50.0  0x0      # IDLE

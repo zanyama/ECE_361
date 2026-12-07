@@ -1,1 +1,0 @@
-scenarios/bad_out_of_range.txt: bad line 4

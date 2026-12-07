@@ -1,0 +1,2 @@
+# keep the CRLF line endings: this test is about them
+scenarios/bad_crlf_long.txt -text

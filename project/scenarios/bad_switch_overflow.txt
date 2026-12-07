@@ -1,0 +1,4 @@
+# a switches value too big for an unsigned long long: strtoull reports overflow (written by Claude)
+start 1791273600
+0 25.0 50.0 0x0
+1 25.0 50.0 0xFFFFFFFFFFFFFFFFFFF
