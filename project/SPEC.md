@@ -216,7 +216,7 @@ one question, at the end.
 
 ## Known limits
 - **Memory only.** The store and aux grow by doubling, so memory is the only
-  limit on a run's length (`STORE_MAX` allows 2 stores at once; `pump` uses
+  limit on how many records they can hold (`STORE_MAX` allows 2 stores at once; `pump` uses
   one). `report_print` prints as it reads, so a window can hold any number of
   records.
 - **Run size.** Ticks 0..1,000,000 (`SCENARIO_MAX_TICK`, about 11.5 days) and
@@ -234,8 +234,9 @@ one question, at the end.
 - **Output errors.** A failed write makes `pump` say so and exit 1. A closed
   pipe (`./pump file | head -1`) usually stops it silently with SIGPIPE.
 - **Untested.** No test forces `malloc`/`realloc` to fail or a read error
-  mid-line. Error paths are tested through `bad_*.txt` scenarios and the
-  `--report` checks.
+  mid-line. The other error paths are tested in `tests/regress.sh`: the
+  `bad_*.txt` scenarios, a directory as the file, a missing file, no
+  arguments, bad `--report` times, and a failed write (`/dev/full`).
 
 ## Bad scenario files
 `scenario_load` rejects the whole file ("bad line N", exit 1) for:

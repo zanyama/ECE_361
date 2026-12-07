@@ -1,0 +1,1 @@
+usage: ./pump scenario.txt [--report t0 t1]

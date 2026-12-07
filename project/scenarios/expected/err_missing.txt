@@ -1,0 +1,1 @@
+scenarios/no_such_file.txt: cannot open or read

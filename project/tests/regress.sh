@@ -70,5 +70,24 @@ check_report "report: window starts early"     $E/report_overlap.txt    ./pump $
 check_report "report: the whole run"           $E/report_whole.txt      ./pump $R --report 1791273600 1791273640
 check_report "report: + signs on t0 and t1"    $E/report_one_tick.txt   ./pump $R --report +1791273615 +1791273615
 
+# the error paths that aren't a scenario file: each exits 1 with its message
+# (checks by Claude, 12-06)
+check "no arguments: usage"            $E/err_usage.txt      1 ./pump
+check "a missing file"                 $E/err_missing.txt    1 ./pump scenarios/no_such_file.txt
+check "report: a time that isn't one"  $E/err_report_arg.txt 1 ./pump $R --report 12x 5
+check "report: a time too big"         $E/err_report_arg.txt 1 ./pump $R --report 99999999999999999999 5
+# a full disk: /dev/full refuses every write (Linux only, so skipped elsewhere)
+if [ -w /dev/full ]; then
+    msg=$(./pump scenarios/sale.txt 2>&1 >/dev/full)
+    rc=$?
+    if [ $rc -eq 1 ] && [ -n "$msg" ]; then
+        echo "PASS  scenario a failed write ($msg)"
+        pass=$((pass + 1))
+    else
+        echo "FAIL  scenario a failed write   (exit code $rc, message '$msg')"
+        fail=$((fail + 1))
+    fi
+fi
+
 echo "$pass of $((pass + fail)) scenario tests passed"
 [ $fail -eq 0 ]

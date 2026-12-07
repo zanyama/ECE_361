@@ -1,4 +1,5 @@
-/* copied from HW06. The limits below are Claude's (11-30 to 12-04). */
+/* copied from HW06 (SCENARIO_MAX_LINES is mine). The other limits are
+   Claude's (12-04). */
 #ifndef SCENARIO_H
 #define SCENARIO_H
 
