@@ -98,8 +98,8 @@ tests, `bad_*.txt` scenarios and comments):
 | When | Round | What Claude changed |
 |---|---|---|
 | 11-30 | first review | `main.c` hardening: `parse_time`, `exit_code`, checks on `store_insert`, `aux_add` and both register writes, named fields in `pump_t`. It found that a full store silently lost readings |
-| 12-04 | small fixes | `scenario_load` rejects trailing junk and a second `start`; `round_tenth` no longer gives -0.0; `parse_time` rejects a number too big; two tests I couldn't run from where I was |
 | 12-01 | `/code-review` of store v2 | `record_compare` returns -1, 0 or 1 without subtracting, and insert goes through it; insert-order tests in `tests/test_store.c` |
+| 12-04 | small fixes | `scenario_load` rejects trailing junk and a second `start`; `round_tenth` no longer gives -0.0; `parse_time` rejects a number too big; two tests I couldn't run from where I was |
 | 12-04 | 1st 12-04 review | destroyed store refused, no double free; `nodes[]` grows on its own; long line, tick range and bad `start` rejected; `scenario_at` ignores a later `from`; `clock_format` placeholder; exit codes checked in `regress.sh` and `run_all.sh` |
 | 12-04 | 2nd (all 11) | `strftime` failure handled; `start + tick`, switches and read errors checked; the 60-tick timer starts over when it cools; `held` cleared last; `store_insert` refuses nan or huge humidity and copies the record first; `make asan` fix |
 | 12-04 | 3rd (all 7) | fields read with `strtoll` / `strtof` / `strtoull` instead of my HW6 `sscanf`; values the sensor can't hold rejected; `aux_add` refuses nan; exit 1 if output fails; `make clean` removes `asan.log` |
